@@ -4,6 +4,14 @@ Plugin Hermes « Consommation » : un onglet (dashboard web + app desktop) et la
 
 Port de l'extension d'origine « Consommation » (archive `token-usage-dashboard.tar`, rapport de faisabilité joint à la carte `t_be506ed1` du board personal-projects).
 
+## Ce que mesure l'onglet
+
+L'onglet prévu rassemble la consommation Hermes, les niveaux de travail et les indicateurs existants de Pilotage. **Travail en cours : l'onglet et son API ne sont pas encore disponibles.**
+
+## Comment c'est calculé
+
+La complexité utilise les seuils de la décision 2 et exclut les tokens. Les coûts sont des équivalents tarif API estimés et les abonnements sont indiqués comme inclus. Les données historiques sont lues en lecture seule ; les événements fins seront enregistrés à partir de l'installation.
+
 ## Objectif
 
 « Le but de tout ça c'est d'agréger des données sur l'utilisation de mes tokens, et de monitorer des KPIs qui serviront à guider l'amélioration continue. » (Zacaria, 20/12/2026)
