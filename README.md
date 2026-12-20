@@ -1,5 +1,15 @@
 # hermes-metrics 0.4.1
 
+A « Consommation » (usage) tab for [Hermes Agent](https://hermes-agent.nousresearch.com/docs): tokens and API-equivalent cost per model, project and task, cache reuse, a 53-week calendar, how long and how much each unit of work took, and ranked improvement leads. It reads your Hermes `state.db` read-only and records finer events through plugin hooks. Works in the web dashboard and the desktop app, follows the Hermes theme. The interface is in French.
+
+```sh
+hermes plugins install Zacaria/hermes-metrics --enable
+```
+
+Companion of [Pilotage](https://github.com/Zacaria/hermes-pilotage). MIT licence.
+
+---
+
 Plugin Hermes « Consommation » : un onglet (dashboard web + app desktop) et la commande `/usage-dashboard`. Il agrège l'usage des tokens de Hermes et suit les KPIs qui guident l'amélioration continue.
 
 Port de l'extension d'origine « Consommation » (archive `token-usage-dashboard.tar`, rapport de faisabilité joint à la carte `t_be506ed1` du board personal-projects).
@@ -86,4 +96,4 @@ done
 5. Historique depuis `~/.hermes/state.db` (lecture seule, requêtes indexées, cache) ; zoom à l'heure ou 5 min, approbations et `clarify` enregistrés à partir de l'installation par hooks (`post_api_request`, `post_approval_response`, `on_human_input_resolved`) dans la base SQLite du plugin.
 6. Les coûts sont des estimations au tarif API, affichées comme telles ; les abonnements sont « inclus ». Les compteurs Claude (coût estimé incohérent avec les tokens) sont vérifiés avant d'être affichés.
 7. Interface : UI de l'app Hermes (variables du thème, ni couleur ni police propres), comme Pilotage.
-8. Pas de remote GitHub pour l'instant.
+8. Dépôt public `Zacaria/hermes-metrics` (Zacaria, 20/12/2026).
