@@ -52,6 +52,10 @@ def project_name(path):
     return os.path.basename(p) or p
 
 
+def fr_int(v):
+    return format(int(v), ',').replace(',', '\u202f')
+
+
 def fr_money(v):
     text = f'{v:,.0f}' if abs(v) >= 100 else f'{v:,.2f}'
     return text.replace(',', '\u202f').replace('.', ',') + '\u00a0$'
@@ -226,7 +230,7 @@ def calculate(days, root=None):
                 cost=m['api_cost_usd']; simple=flag.get('api_cost_usd'); target=cheaper_model(m['model']); alt=core.price_usage(target,m['provider'],m['_mix'])['api_equivalent_usd']
                 if cost and simple is not None and alt is not None:
                     saving=simple*(1-alt/cost)
-                    if saving>=1: emit('simple-haut-de-gamme',f"{flag['units']} tâches simples sur {m['model']} : {fr_money(simple)}, environ {fr_money(simple-saving)} sur {target}",saving,'$','cpm',saving)
+                    if saving>=1: emit('simple-haut-de-gamme',f"{fr_int(flag['units'])} tâches simples sur {m['model']} : {fr_money(simple)}, environ {fr_money(simple-saving)} sur {target}",saving,'$','cpm',saving)
     except Exception:
         pass
     if core.PRICING_ERRORS and summary.PRICING_ERROR not in errors: errors.append(summary.PRICING_ERROR)
