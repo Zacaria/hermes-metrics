@@ -31,6 +31,12 @@ for(const tab of ['flux','agents','autonomie','objectifs','resultats','consommat
   for(const name of ['Parallélisme moyen','Demandes sans intervention','Bloqué sans autre travail','Cartes livrées'])assert.ok(html.includes(name),name);
 }
 const band=search=>{location.search=search;return renderToStaticMarkup(React.createElement(Page,{initialData:fixture,initialActivity:activity})).match(/<section class="hm-figures" aria-label="Chiffres clés">.*?<\/section>/)[0];};
+assert.equal((band('').match(/<button /g)||[]).length,9);
+assert.match(band(''),/aria-label="Parallélisme moyen : .*?, ouvrir le détail"/);
+assert.match(band(''),/[▲▼=]/);
+const comparison=structuredClone(fixture);comparison.overview.units.previous=1000;comparison.overview.tokens.previous=comparison.overview.tokens.value;comparison.overview.api_cost_usd.previous=2000;
+location.search='';const compareHtml=renderToStaticMarkup(React.createElement(Page,{initialData:comparison,initialActivity:activity}));
+assert.match(compareHtml,/▲ \+56 %/);assert.match(compareHtml,/▼ −36 %/);assert.match(compareHtml,/= stable/);assert.match(compareHtml,/class="hm-delta-ko" title="par rapport à la période précédente"/);
 assert.equal(band('?tab=consommation'),band('?tab=consommation&de='+activity.period.start+'&a='+(activity.period.start+100)),'zoom must not change figures or deltas');
 location.search='?tab=consommation&metrique=parallele';
 assert.match(renderToStaticMarkup(React.createElement(Page,{initialData:fixture,initialActivity:activity})),/Sessions en parallèle/);

@@ -79,3 +79,14 @@
 .hm-root .hm-tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:0}.hm-root .hm-tabs button{flex:none;border-radius:0;border-bottom:2px solid transparent}.hm-root .hm-tabs button[aria-selected=true]{background:transparent;color:inherit;border-bottom-color:var(--ui-text-primary,var(--midground,var(--foreground)))}
 .hm-root .hm-link{display:inline-flex;align-items:center;min-height:44px;padding:8px 2px;background:none;border:0;text-decoration:underline;text-underline-offset:3px}
 @media(max-width:640px){.hm-root .hm-period{display:flex;flex-wrap:wrap}.hm-root .hm-chart-heading{display:block}.hm-root .hm-metrics{margin-top:12px}}
+.hm-root .hm-figures{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+.hm-root .hm-figure{min-height:100px;padding:12px;gap:4px}
+.hm-root .hm-figure>span{font-size:12px;font-weight:400}
+.hm-root .hm-figure strong{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:normal}
+.hm-root .hm-figure-detail{margin-top:auto;display:flex;flex-direction:column}
+.hm-root .hm-figure small.hm-delta-ok{color:var(--color-success,var(--ui-success,currentColor))}
+.hm-root .hm-figure small.hm-delta-ko{color:var(--color-destructive,var(--ui-danger,var(--dt-destructive,currentColor)))}
+.hm-root .hm-expand{min-height:44px;padding:8px 14px;border:1px solid var(--ui-stroke-secondary,var(--border));border-radius:7px;background:transparent}
+.hm-root .hm-tooltip{position:fixed;z-index:1000;pointer-events:none;max-width:min(320px,90vw);padding:8px;border:1px solid var(--ui-stroke-secondary,var(--border));border-radius:7px;background:var(--ui-bg-elevated,var(--portal-page-background,var(--background)));color:var(--ui-text-primary,var(--midground,var(--foreground)));font-size:12px;overflow-wrap:anywhere}
+.hm-root .hm-tooltip[hidden]{display:none}
+@media(max-width:640px){.hm-root .hm-figures{grid-template-columns:repeat(2,minmax(0,1fr))}}
