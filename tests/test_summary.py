@@ -46,6 +46,27 @@ def test_aggregation_real_schema_and_turn_cache(tmp_path, monkeypatch):
     assert any(u['kind']=='main' for u in b['units'])
 
 
+def test_unavailable_price_table_is_reported_and_never_replaces_a_priced_summary(tmp_path, monkeypatch):
+    monkeypatch.setenv('HERMES_METRICS_ROOT', str(tmp_path))
+    monkeypatch.setenv('HERMES_METRICS_CACHE_DIR', str(tmp_path / 'cache'))
+    state = tmp_path / 'state.db'
+    with sqlite3.connect(state) as db:
+        for sql in schema('/home/hermes/.hermes/profiles/builder/state.db', ['sessions', 'session_model_usage']): db.execute(sql)
+        db.execute("INSERT INTO sessions(id,source,started_at,last_activity_at,model) VALUES ('s','cli',?,?,'claude-opus-5-5')", (time.time()-60, time.time()-30))
+        db.execute("INSERT INTO session_model_usage(session_id,model,billing_provider,input_tokens) VALUES ('s','claude-opus-5-5','claude-subscription-directsdk-experimental',1000000)")
+    monkeypatch.setattr(summary.hm_core, '_PRICES', {})
+    monkeypatch.setattr(summary.hm_core, '_pricing_table', lambda: (_ for _ in ()).throw(ImportError('hermes_yaml')))
+    broken = summary.calculate(7, tmp_path)
+    assert summary.PRICING_ERROR in broken['errors'] and broken['overview']['api_cost_usd']['value'] is None
+    priced = {**broken, 'errors': [], 'overview': {**broken['overview'], 'api_cost_usd': {'value': 4.0, 'previous': None, 'included_share': 1.0}}}
+    with summary.cache(tmp_path) as c: c.execute('INSERT OR REPLACE INTO summaries VALUES(?,?,?)', (7, 0, summary.json.dumps(priced)))
+    summary.get_cached(7)
+    for _ in range(100):
+        if not summary.WORKING: break
+        time.sleep(0.05)
+    assert summary.get_cached(7)['overview']['api_cost_usd']['value'] == 4.0
+
+
 def test_chart_series_fold_small_models_and_context_variants():
     points = {0: {'claude-opus-5-5[1m]': 50, 'claude-opus-5-5': 10, 'a': 9, 'b': 8, 'c': 7, 'd': 1}}
     models, folded = summary.fold_series(points, keep=4)

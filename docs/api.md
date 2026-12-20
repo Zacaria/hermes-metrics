@@ -65,7 +65,7 @@ Règles :
 - `billing` : `inclus` (abonnement) | `facture` | `inconnu`.
 - Une mesure absente vaut `null` (l'interface affiche « non mesuré »), jamais 0.
 - `units` est limité à 200 lignes, complexes d'abord puis par durée.
-- `errors` liste en français les sources illisibles (ex. « KPIs Pilotage indisponibles »).
+- `errors` liste en français les sources illisibles (ex. « KPIs Pilotage indisponibles »). Si la table de tarifs Hermes (`agent/usage_pricing.py`, tarifs publics des fournisseurs) ne se charge pas, `errors` contient « Tarifs Hermes indisponibles : équivalent API non calculé » et ce résumé ne remplace pas un résumé chiffré déjà en cache.
 - `warming: true` : le cache se remplit, les chiffres sont partiels ; l'interface le dit et recharge après 5 s.
 
 ## `GET activity?days=1|7|30|90`

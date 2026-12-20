@@ -14,9 +14,13 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 try:
+    from . import hm_core
     from .hm_core import complexity, extract_turns, link_kanban_session, price_usage
 except ImportError:
+    import hm_core
     from hm_core import complexity, extract_turns, link_kanban_session, price_usage
+
+PRICING_ERROR = 'Tarifs Hermes indisponibles : équivalent API non calculé'
 
 LOCK = threading.Lock()
 WORKING = set()
@@ -163,6 +167,7 @@ def calculate(days, root=None, _capture=None):
     c = cache(root); errors = result['errors']; states = [root/'state.db'] + sorted((root/'profiles').glob('*/state.db'))
     states = [p for p in states if p.exists()]; sessions = []; totals = [collections.Counter(), collections.Counter()]; costs = [[], []]; models = {}; series = collections.defaultdict(collections.Counter)
     session_usage = collections.defaultdict(lambda: {'tokens': 0, 'cost': 0, 'priced': False})
+    hm_core.PRICING_ERRORS.clear()
     for path in states:
         profile = path.parent.name if path.parent.name != root.name else 'default'
         try:
@@ -187,6 +192,8 @@ def calculate(days, root=None, _capture=None):
         except Exception:
             logger.exception('hermes-metrics: cannot read %s', path)
             errors.append('Base de sessions illisible : ' + str(path))
+    if hm_core.PRICING_ERRORS:
+        errors.append(PRICING_ERROR)
     units = []
     def make_unit(kind, ident, s, started, outcome, board=None, task_id=None, title=None):
         usage = session_usage.get((str(s['_path']), s['id'])) if s else None
@@ -297,7 +304,7 @@ def get_cached(days):
                     try:
                         value=calculate(days,root)
                         # A partial result (one base unreadable) never replaces a complete one; the next request retries.
-                        if cached and not cached.get('errors') and any(e.startswith('Base de sessions') for e in value['errors']):
+                        if cached and not cached.get('errors') and any(e.startswith('Base de sessions') or e == PRICING_ERROR for e in value['errors']):
                             return
                         with cache(root) as c: c.execute('INSERT OR REPLACE INTO summaries VALUES(?,?,?)',(days,time.time(),json.dumps(value)))
                     except Exception:

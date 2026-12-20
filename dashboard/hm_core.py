@@ -1,9 +1,13 @@
 """Pure calculations used by Consommation."""
 
+import logging
 import re
 import sqlite3
+import sys
 from decimal import Decimal
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 
 DEFAULT_THRESHOLDS = {'tools_low': 15, 'tools_high': 60, 'minutes_low': 5, 'minutes_high': 20, 'calls_low': 20, 'calls_high': 80}
@@ -70,6 +74,20 @@ def link_kanban_session(run, sessions):
 
 
 _PRICES = {}
+# Set when the Hermes price table cannot be loaded: the summary then reports it instead of passing « non mesuré » off as a measure.
+PRICING_ERRORS = set()
+
+
+def _pricing_table():
+    # The Hermes rate table (agent/usage_pricing.py: Anthropic, OpenAI… official pricing pages, URL kept per entry)
+    # imports top-level modules of the Hermes checkout (hermes_yaml) that its editable install does not map.
+    # The gateway has the checkout on sys.path; a test, a CLI or a harness does not, so add the checkout `agent` lives in.
+    import agent
+    checkout = str(Path(next(iter(agent.__path__))).resolve().parent)
+    if checkout not in sys.path:
+        sys.path.append(checkout)
+    from agent.usage_pricing import get_pricing_entry
+    return get_pricing_entry
 
 
 def _pricing_entry(model, provider):
@@ -78,9 +96,11 @@ def _pricing_entry(model, provider):
     if key not in _PRICES:
         # A missing price table leaves the cost « non mesuré »; it must not drop the tokens of the whole base.
         try:
-            from agent.usage_pricing import get_pricing_entry
-            _PRICES[key] = get_pricing_entry(model, provider=provider)
-        except Exception:
+            _PRICES[key] = _pricing_table()(model, provider=provider)
+        except Exception as error:
+            if not PRICING_ERRORS:
+                logger.warning('hermes-metrics: price table unavailable: %r', error)
+            PRICING_ERRORS.add(type(error).__name__)
             return None
     return _PRICES[key]
 
