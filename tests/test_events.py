@@ -20,7 +20,10 @@ def test_observer_records_calls_and_human_wait_without_prompt(tmp_path):
 def test_bad_payloads_do_not_raise(tmp_path):
     recorder = EventRecorder(tmp_path)
     recorder.api_call(usage=object())
+    recorder.api_call(session_id=None, model=None, provider=None, ended_at=None, api_duration=None, finish_reason=None, usage=None)
     recorder.request(request_id=None)
     recorder.resolve(request_id=None)
     recorder.flush()
+    with sqlite3.connect(tmp_path / 'plugin-data/hermes-metrics/events.db') as db:
+        assert db.execute('select count(*) from calls').fetchone() == (0,), 'a call with no model is not recorded'
     recorder.close()

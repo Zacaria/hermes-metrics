@@ -21,6 +21,9 @@ class EventRecorder:
             pass
 
     def api_call(self, **payload):
+        # A call without a model says nothing about consumption; an empty row would only skew counts.
+        if not payload.get('model'):
+            return
         self._enqueue('call', payload)
 
     def request(self, **payload):
