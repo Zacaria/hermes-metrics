@@ -1,6 +1,34 @@
 import importlib
 
 
+def test_remount_reloads_local_aggregation(tmp_path, monkeypatch):
+    import importlib.util
+    import sys
+    from pathlib import Path
+
+    source = Path(__file__).parents[1] / 'dashboard' / 'plugin_api.py'
+    (tmp_path / 'plugin_api.py').write_text(source.read_text())
+    summary = tmp_path / 'hm_summary.py'
+    summary.write_text("def get_cached(days): return {'revision': 'first'}\n")
+    monkeypatch.syspath_prepend(str(tmp_path))
+
+    def mount():
+        spec = importlib.util.spec_from_file_location('hermes_dashboard_plugin_hermes-metrics_test', tmp_path / 'plugin_api.py')
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    previous = sys.modules.pop('hm_summary', None)
+    try:
+        assert mount().get_summary(7)['revision'] == 'first'
+        summary.write_text("def get_cached(days): return {'revision': 'second version'}\n")
+        assert mount().get_summary(7)['revision'] == 'second version'
+    finally:
+        sys.modules.pop('hm_summary', None)
+        if previous is not None:
+            sys.modules['hm_summary'] = previous
+
+
 def test_summary_contract_and_missing_data(tmp_path, monkeypatch):
     monkeypatch.setenv('HERMES_METRICS_ROOT', str(tmp_path))
     monkeypatch.setenv('HERMES_METRICS_CACHE_DIR', str(tmp_path / 'cache'))
