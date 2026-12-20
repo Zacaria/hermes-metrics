@@ -17,6 +17,15 @@ def test_observer_records_calls_and_human_wait_without_prompt(tmp_path):
     recorder.close()
 
 
+def test_profile_comes_from_hermes_home(tmp_path, monkeypatch):
+    monkeypatch.delenv('HERMES_PROFILE', raising=False)
+    monkeypatch.setenv('HERMES_HOME', str(tmp_path / 'profiles' / 'reviewer'))
+    from dashboard import hm_events
+    assert hm_events.current_profile(tmp_path) == 'reviewer'
+    monkeypatch.setenv('HERMES_HOME', str(tmp_path))
+    assert hm_events.current_profile(tmp_path) == 'default'
+
+
 def test_bad_payloads_do_not_raise(tmp_path):
     recorder = EventRecorder(tmp_path)
     recorder.api_call(usage=object())

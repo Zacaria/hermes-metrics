@@ -7,9 +7,27 @@ import time
 from pathlib import Path
 
 
+def current_profile(root):
+    """Hermes names the profile after HERMES_HOME (~/.hermes = default, ~/.hermes/profiles/<name>)."""
+    if os.getenv('HERMES_PROFILE'):
+        return os.getenv('HERMES_PROFILE')
+    home = os.getenv('HERMES_HOME')
+    if not home:
+        return 'default'
+    try:
+        home, root = Path(home).resolve(), Path(root).resolve()
+        if home == root:
+            return 'default'
+        parts = home.relative_to(root / 'profiles').parts
+        return parts[0] if len(parts) == 1 else 'custom'
+    except Exception:
+        return 'custom'
+
+
 class EventRecorder:
     def __init__(self, root):
         self.path = Path(root) / 'plugin-data' / 'hermes-metrics' / 'events.db'
+        self.profile = current_profile(root)
         self.queue = queue.Queue(maxsize=4096)
         self.thread = threading.Thread(target=self._worker, daemon=True, name='hermes-metrics-writer')
         self.thread.start()
@@ -61,7 +79,7 @@ CREATE TABLE IF NOT EXISTS waits (request_id TEXT PRIMARY KEY, kind TEXT, sessio
                     if not isinstance(usage, dict):
                         continue
                     buckets = [int(usage.get(k + '_tokens') or 0) for k in ('input', 'output', 'cache_read', 'cache_write', 'reasoning')]
-                    db.execute('INSERT INTO calls VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', (payload.get('ended_at') or now, payload.get('session_id'), os.getenv('HERMES_PROFILE'), payload.get('model'), payload.get('provider'), payload.get('api_duration'), *buckets, payload.get('finish_reason')))
+                    db.execute('INSERT INTO calls VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', (payload.get('ended_at') or now, payload.get('session_id'), self.profile, payload.get('model'), payload.get('provider'), payload.get('api_duration'), *buckets, payload.get('finish_reason')))
                 elif kind == 'request' and payload.get('request_id'):
                     db.execute('INSERT OR IGNORE INTO waits(request_id,kind,session_id,requested_at,platform) VALUES (?,?,?,?,?)', (payload['request_id'], payload.get('kind'), payload.get('session_id'), now, payload.get('platform')))
                 elif kind == 'resolve' and payload.get('request_id'):
