@@ -73,3 +73,9 @@
 
 .hm-root .hm-version{display:inline-block;margin-left:12px;vertical-align:middle;font-size:12px;font-weight:600;letter-spacing:.04em;color:var(--ui-text-secondary,var(--color-text-secondary,var(--muted-foreground)));border:1px solid var(--ui-stroke-secondary,color-mix(in srgb,var(--midground-base,var(--foreground)) 15%,transparent));border-radius:999px;padding:2px 9px}
 .hm-root .hm-static{cursor:default}.hm-root .hm-static small{display:block;margin-top:6px;font-size:12px;color:var(--ui-text-secondary,var(--color-text-secondary,var(--muted-foreground)))}
+.hm-root .hm-status{margin-top:16px}.hm-root .hm-attention{border-color:var(--color-destructive,var(--ui-danger,var(--dt-destructive,currentColor)))}
+.hm-root .hm-waits{list-style:none;padding:0}.hm-root .hm-waits li{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.hm-root .hm-wait-elapsed{color:var(--color-destructive,var(--ui-danger,var(--dt-destructive,currentColor)));font-variant-numeric:tabular-nums}
+.hm-root .hm-chart-heading{align-items:center;flex-wrap:wrap}.hm-root .hm-metrics{margin:0}.hm-root .hm-zoom{align-items:center}.hm-root .hm-zoom>span{margin-right:auto}.hm-root .hm-footnote,.hm-root .hm-footer{font-size:12px;margin-top:16px;color:var(--ui-text-secondary,var(--color-text-secondary,var(--muted-foreground)))}
+.hm-root .hm-tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:0}.hm-root .hm-tabs button{flex:none;border-radius:0;border-bottom:2px solid transparent}.hm-root .hm-tabs button[aria-selected=true]{background:transparent;color:inherit;border-bottom-color:var(--ui-text-primary,var(--midground,var(--foreground)))}
+.hm-root .hm-link{display:inline-flex;align-items:center;min-height:44px;padding:8px 2px;background:none;border:0;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:640px){.hm-root .hm-period{display:flex;flex-wrap:wrap}.hm-root .hm-chart-heading{display:block}.hm-root .hm-metrics{margin-top:12px}}

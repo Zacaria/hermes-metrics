@@ -18,6 +18,10 @@ context.__plugin.register({rest: async () => ({}), onDispose: f => disposers.pus
 assert.equal(head.length, 1, 'the plugin style must be inserted in document.head');
 assert.equal(head[0].tag, 'style');
 assert.match(head[0].textContent, /\.hm-root/);
+assert.match(head[0].textContent, /\.hm-tabs/);
+assert.match(source, /Évolution dans le temps/);
+assert.match(source, /Réinitialiser le zoom/);
+assert.match(source, /Métrique du graphique/);
 assert.match(source, new RegExp("const VERSION = '" + JSON.parse(readFileSync(new URL('../../dashboard/manifest.json', import.meta.url))).version.replace(/\./g, '\\.') + "';"), 'desktop bundle carries the manifest version');
 assert.deepEqual(registered.map(r => r.data.path), ['/consommation', '/consommation']);
 disposers.forEach(f => f());

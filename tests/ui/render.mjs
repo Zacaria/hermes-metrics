@@ -12,39 +12,31 @@ const location={search:'',href:'http://localhost/consommation',hash:'',pathname:
 const window={__HERMES_PLUGIN_SDK__:{React,hooks:React,fetchJSON:async()=>fixture},__HERMES_PLUGINS__:{register:(id,p)=>{assert.equal(id,'hermes-metrics');Page=p;}}};
 vm.runInNewContext(source,{window,location,URL,URLSearchParams,Intl,Math,Number,console});
 const empty=structuredClone(fixture);empty.models=[];empty.units=[];empty.series.points=[];empty.levels={matrix:[],flags:[]};empty.overview.tokens.value=null;empty.overview.tokens.cache_read=null;empty.overview.api_cost_usd.value=null;empty.overview.units.value=null;empty.overview.sans_toi.pct=null;empty.overview.tokens_per_card.value=null;empty.waiting.open=[];empty.waiting.blocked_cards=0;empty.waiting.recorded_since=null;empty.waiting.median_response_s=null;
-for(const tab of ['modeles','niveaux','travail','attente']) for(const [name,data] of [['full',fixture],['empty',empty]]) {
+for(const tab of ['flux','agents','autonomie','objectifs','resultats','consommation','travail','attente']) for(const [name,data] of [['full',fixture],['empty',empty]]) {
   location.search='?tab='+tab+'&periode=7';
   const html=renderToStaticMarkup(React.createElement(Page,{initialData:data}));
   assert.match(html,/Consommation/);assert.match(html,/Équivalent tarif API/);
   assert.equal(html.includes('En attente de toi'),name==='full');
-  if(name==='empty')assert.match(html,/non mesuré/);
+  if(name==='empty'){assert.match(html,/non mesuré/);for(const label of ['Demandes sans intervention','Bloqué sans autre travail'])assert.match(html,new RegExp(label+'<\\/span><strong>non mesuré<\\/strong>'));}
   assert.match(html,new RegExp('id="hm-panel-'+tab+'"'));
   if(tab==='travail' && name==='full')assert.match(html,/Livrer le plugin/);
-  if(tab==='niveaux' && name==='full')assert.match(html,/de la dépense/);
+  if(tab==='consommation' && name==='full')assert.match(html,/de la dépense/);
   if(tab==='attente' && name==='empty')assert.match(html,/commence à l&#x27;installation/);
   console.log('PASS',tab,name);
 }
-for(const tab of ['modeles','niveaux','travail','attente','flux','agents','autonomie','resultats','objectifs']){
+for(const tab of ['flux','agents','autonomie','objectifs','resultats','consommation','travail','attente']){
   location.search='?tab='+tab+'&periode=7';
   const html=renderToStaticMarkup(React.createElement(Page,{initialData:fixture,initialActivity:activity}));
   assert.equal((html.match(/Comment c’est calculé/g)||[]).length,1,tab);
   for(const name of ['Parallélisme moyen','Demandes sans intervention','Bloqué sans autre travail','Cartes livrées'])assert.ok(html.includes(name),name);
 }
-const recent=structuredClone(fixture), now=new Date(), year=new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',year:'numeric'}).format(now);
-recent.waiting.open[0].requested_at=Date.UTC(Number(year),6,1,12)/1000;
-location.search='?tab=modeles';
-let html=renderToStaticMarkup(React.createElement(Page,{initialData:recent,initialActivity:activity}));
-assert.doesNotMatch(html.match(/depuis ([^<]+)/)[1],/\b\d{4}\b/);
-recent.waiting.open[0].requested_at=Date.UTC(Number(year)-1,6,1,12)/1000;
-html=renderToStaticMarkup(React.createElement(Page,{initialData:recent,initialActivity:activity}));
-assert.match(html.match(/depuis ([^<]+)/)[1],new RegExp(String(Number(year)-1)));
 const band=search=>{location.search=search;return renderToStaticMarkup(React.createElement(Page,{initialData:fixture,initialActivity:activity})).match(/<section class="hm-figures" aria-label="Chiffres clés">.*?<\/section>/)[0];};
-assert.equal(band('?tab=modeles'),band('?tab=modeles&de='+activity.period.start+'&a='+(activity.period.start+100)),'zoom must not change figures or deltas');
-location.search='?tab=modeles&metrique=parallele';
+assert.equal(band('?tab=consommation'),band('?tab=consommation&de='+activity.period.start+'&a='+(activity.period.start+100)),'zoom must not change figures or deltas');
+location.search='?tab=consommation&metrique=parallele';
 assert.match(renderToStaticMarkup(React.createElement(Page,{initialData:fixture,initialActivity:activity})),/Sessions en parallèle/);
 location.search='?tab=travail&periode=7';
 const charts=renderToStaticMarkup(React.createElement(Page,{initialData:fixture,initialActivity:activity}));
-for(const label of ['Sessions en parallèle','Unités de travail','Unités lancées','Durée et coût']) assert.ok(charts.includes(label),label);
+for(const label of ['Évolution dans le temps','Unités de travail','Tokens','Durée et coût']) assert.ok(charts.includes(label),label);
 assert.match(charts,/<svg/);
 location.search='?tab=objectifs&periode=7';
 assert.match(renderToStaticMarkup(React.createElement(Page,{initialData:fixture,initialActivity:activity})),/Demandes sans intervention/);
@@ -54,8 +46,21 @@ const tiny={...activity,period:{start:1000,end:1100},previous:{start:900,end:100
  ['main','p','C','m','simple',1070,1080,10,1,1,'ok',null,null,'correction'],
  ['subagent','p','D','m','simple',1010,null,0,0,0,'ok',null,null,null] // no reply recorded: lasts its active time, not until the window end
 ],previous_units:[]};
-const metrics=renderToStaticMarkup(React.createElement(Page,{initialData:fixture,initialActivity:tiny}));
+const tinySummary=structuredClone(fixture);tinySummary.waiting.recorded_since=900;
+const metrics=renderToStaticMarkup(React.createElement(Page,{initialData:tinySummary,initialActivity:tiny}));
 assert.match(metrics,/1,4 ×/); // 130 seconds of work over a 90-second union
 assert.match(metrics,/50 %/); // autonomy and corrections
 assert.match(metrics,/1,5 min/); // median relaunch, in seconds
+for(const tab of ['flux','autonomie','objectifs']) {
+  location.search='?tab='+tab;
+  const noRecording=structuredClone(tinySummary);noRecording.waiting.recorded_since=null;
+  const markup=renderToStaticMarkup(React.createElement(Page,{initialData:noRecording,initialActivity:tiny}));
+  const banner=markup.match(/<section class="hm-figures" aria-label="Chiffres clés">.*?<\/section>/)[0];
+  for(const label of ['Demandes sans intervention','Bloqué sans autre travail'])assert.match(banner,new RegExp(label+'<\\/span><strong>non mesuré<\\/strong>'));
+}
+const partial=structuredClone(tinySummary);partial.waiting.recorded_since=1020;
+location.search='?tab=autonomie';
+const partialHtml=renderToStaticMarkup(React.createElement(Page,{initialData:partial,initialActivity:tiny}));
+assert.match(partialHtml,/mesuré depuis le/);
+assert.match(partialHtml,/Demandes sans intervention<\/span><strong>0 %<\/strong>/);
 console.log('PASS activity metrics and charts');
