@@ -1,4 +1,4 @@
-# hermes-metrics
+# hermes-metrics 0.3.3
 
 Plugin Hermes « Consommation » : un onglet (dashboard web + app desktop) et la commande `/usage-dashboard`. Il agrège l'usage des tokens de Hermes et suit les KPIs qui guident l'amélioration continue.
 
@@ -10,11 +10,17 @@ L'onglet rassemble les tokens par modèle, les travaux et leur niveau, les atten
 
 ### Explorer l’activité
 
-L'en-tête affiche la version du plugin (« v0.3.2 »), lue dans le bundle chargé par la page : après un rechargement, c'est la preuve que la nouvelle version tourne. **Flux**, **Agents**, **Autonomie** et **Résultats** portent leurs vues propres. Les validations manuelles sont enregistrées depuis la 0.3.0 : règle et choix seulement, jamais la commande.
+L'en-tête affiche la version du plugin (« v0.3.3 »), lue dans le bundle chargé par la page : après un rechargement, c'est la preuve que la nouvelle version tourne. **Flux**, **Agents**, **Autonomie** et **Résultats** portent leurs vues propres. Les validations manuelles sont enregistrées depuis la 0.3.0 : règle et choix seulement, jamais la commande.
 
 Le bandeau présente aussi parallélisme, autonomie, temps bloqué et cartes livrées ; le sélecteur de **Modèles** permet de changer de métrique du graphique.
 
 Dans **Modèles**, glisser sur la courbe sélectionne une plage ; « Retour » et « Période entière » permettent de revenir en arrière. Cette plage filtre les graphiques et la liste de travail, sans modifier les chiffres clés. Le détail à l'heure ou par cinq minutes dépend des données enregistrées depuis l'installation. **Travail** montre le parallélisme, les unités et leur durée et coût estimé. **Objectifs** compare les indicateurs à la période précédente et aux seuils configurés dans Plugins › Consommation › Réglages ; une mesure absente est indiquée « non mesuré ».
+
+## Lisibilité des graphiques (0.3.3)
+
+*Choix de l’agent* pour répondre aux retours : colonnes empilées par modèle, par heure jusqu’à trois jours (si le détail existe), sinon par jour ; légende cliquable pour masquer un modèle ; bande de survol sur toute la hauteur du graphe ; périodes et zoom rassemblés au-dessus du graphe. Les données fines indisponibles restent signalées.
+
+Le Gantt regroupe les unités par type, chaque groupe peut être replié. La recherche filtre les titres, le tri propose les plus récentes ou les plus longues, et 60 lignes sont affichées avant « Voir tout ». Une représentation agrégée par densité est reportée à une version ultérieure.
 
 ## Comment c'est calculé
 
