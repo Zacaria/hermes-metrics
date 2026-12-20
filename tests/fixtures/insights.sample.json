@@ -147,6 +147,19 @@
       }
     },
     {
+      "id": "reutilisation-cache",
+      "text": "claude-sonnet-5-5 ne relit que 61 % de son contexte depuis le cache",
+      "value": 0.61,
+      "unit": "%",
+      "link": {
+        "tab": "consommation",
+        "anchor": "hm-modeles"
+      },
+      "filter": {
+        "model": "claude-sonnet-5-5"
+      }
+    },
+    {
       "id": "projet-dominant",
       "text": "atelier : projet dominant",
       "value": 4.0,
