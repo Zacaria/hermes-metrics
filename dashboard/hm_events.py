@@ -8,7 +8,10 @@ from pathlib import Path
 
 
 def current_profile(root):
-    """Hermes names the profile after HERMES_HOME (~/.hermes = default, ~/.hermes/profiles/<name>)."""
+    """Hermes names the profile after HERMES_HOME (~/.hermes = default, ~/.hermes/profiles/<name>).
+
+    Informational only: a subscription call can fire this hook outside the profile's own process,
+    so the reliable link to a profile is calls.session_id (found in that profile's state.db)."""
     if os.getenv('HERMES_PROFILE'):
         return os.getenv('HERMES_PROFILE')
     home = os.getenv('HERMES_HOME')
