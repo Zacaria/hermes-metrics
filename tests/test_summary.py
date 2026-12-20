@@ -53,6 +53,20 @@ def test_chart_series_fold_small_models_and_context_variants():
     assert folded == [{'t': 0, 'by_model': {'claude-opus-5-5': 60, 'a': 9, 'b': 8, 'c': 7, 'Autres': 1}}]
 
 
+def test_levels_sorted_and_partial_sums_stay_measured():
+    unit = lambda level, model, tokens, cost, outcome='ok': {'level': level, 'model': model, 'tokens': tokens, 'api_cost_usd': cost, 'outcome': outcome}
+    levels = summary.build_levels([
+        unit('complexe', 'claude-opus-5-5', 900, 9.0),
+        unit('simple', 'claude-opus-5-5', None, 1.0),
+        unit('simple', 'claude-opus-5-5', 50, 2.0, 'echec'),
+        unit('simple', 'claude-haiku-5-5', 10, 5.0),
+    ], 17.0)
+    assert [(r['level'], r['model']) for r in levels['matrix']] == [('simple', 'claude-haiku-5-5'), ('simple', 'claude-opus-5-5'), ('complexe', 'claude-opus-5-5')]
+    opus_simple = levels['matrix'][1]
+    assert opus_simple['tokens'] == 50 and opus_simple['api_cost_usd'] == 3.0 and opus_simple['failure_rate'] == 0.5
+    assert levels['flags'] == [{'model': 'claude-opus-5-5', 'level': 'simple', 'units': 2, 'api_cost_usd': 3.0, 'share_of_spend': 3.0 / 17.0}]
+
+
 def test_readonly_connection_rejects_writes(tmp_path):
     path = tmp_path/'state.db'
     with sqlite3.connect(path) as db: db.execute('create table t(x)')

@@ -115,6 +115,33 @@ def fold_series(points, keep=4):
     return top + (['Autres'] if rest else []), folded
 
 
+LEVEL_ORDER = {'simple': 0, 'moyenne': 1, 'complexe': 2}
+HIGH_END = ('opus', 'fable', 'mythos', 'astra')
+
+
+def build_levels(units, total_cost):
+    """Level × model matrix, sorted by level then spend; sums skip unmeasured units instead of blanking the cell."""
+    matrix = {}
+    for u in units:
+        if not u['level'] or not u['model']:
+            continue
+        x = matrix.setdefault((u['level'], u['model']), {'level': u['level'], 'model': u['model'], 'units': 0, 'tokens': None, 'api_cost_usd': None, 'failed': 0})
+        x['units'] += 1
+        x['failed'] += u['outcome'] == 'echec'
+        if u['tokens'] is not None:
+            x['tokens'] = (x['tokens'] or 0) + u['tokens']
+        if u['api_cost_usd'] is not None:
+            x['api_cost_usd'] = (x['api_cost_usd'] or 0) + u['api_cost_usd']
+    rows = sorted(matrix.values(), key=lambda x: (LEVEL_ORDER.get(x['level'], 3), -(x['api_cost_usd'] or 0)))
+    flags = []
+    for x in rows:
+        x['failure_rate'] = x.pop('failed') / x['units']
+        if x['level'] == 'simple' and any(v in x['model'].lower() for v in HIGH_END):
+            share = x['api_cost_usd'] / total_cost if total_cost and x['api_cost_usd'] is not None else None
+            flags.append({k: x[k] for k in ('model', 'level', 'units', 'api_cost_usd')} | {'share_of_spend': share})
+    return {'matrix': rows, 'flags': flags}
+
+
 def read_base(path, previous, now, attempts=3):
     # The gateway writes to these bases constantly; a long read can meet a busy WAL. Retry before giving up.
     for attempt in range(attempts):
@@ -219,18 +246,7 @@ def calculate(days, root=None):
     result['models'].sort(key=lambda m:m['tokens']['total'], reverse=True)
     overview['api_cost_usd'] = {'value': cost, 'previous': prevcost, 'included_share': included_cost/cost if cost else None}
     result['series']['models'], result['series']['points'] = fold_series({t: dict(v) for t, v in series.items()})
-    matrix = {}
-    for u in current:
-        if not u['level'] or not u['model']: continue
-        key=(u['level'],u['model']); x=matrix.setdefault(key, {'level':key[0],'model':key[1],'units':0,'tokens':0,'api_cost_usd':0,'failed':0,'priced':False,'tokens_known':True})
-        x['units']+=1; x['tokens']+=u['tokens'] or 0; x['tokens_known'] &= u['tokens'] is not None; x['failed'] += u['outcome']=='echec'
-        if u['api_cost_usd'] is not None: x['api_cost_usd']+=u['api_cost_usd']; x['priced']=True
-    for x in matrix.values():
-        x['failure_rate']=x.pop('failed')/x['units']; priced=x.pop('priced'); x['api_cost_usd']=x['api_cost_usd'] if priced else None
-        if not x.pop('tokens_known'): x['tokens'] = None
-        result['levels']['matrix'].append(x)
-        if x['level']=='simple' and any(v in x['model'].lower() for v in ('opus','fable','mythos','astra')):
-            result['levels']['flags'].append({k:x[k] for k in ('model','level','units','api_cost_usd')} | {'share_of_spend': x['api_cost_usd']/cost if cost and x['api_cost_usd'] is not None else None})
+    result['levels'] = build_levels(current, cost)
     result['units'] = sorted(current, key=lambda x: ({'complexe':0,'moyenne':1,'simple':2}.get(x['level'],3), -(x['active_minutes'] or 0)))[:200]
     result['waiting']['blocked_cards'] = blocked if boards else None
     events = root/'plugin-data/hermes-metrics/events.db'
