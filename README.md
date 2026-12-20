@@ -20,6 +20,18 @@ Les KPIs « Tickets livrés sans toi » et « Tokens par carte livrée » vienne
 
 Contrat de l'API : `docs/api.md`.
 
+## Installer et mettre à jour
+
+Chaque profil Hermes charge ses propres plugins : installer le plugin dans chaque profil dont les agents doivent être mesurés. Toutes les copies écrivent dans la même base `~/.hermes/plugin-data/hermes-metrics/events.db`.
+
+```sh
+hermes plugins install file:///home/hermes/repos/hermes-metrics --enable
+for p in builder copywriter cyril marketing release researcher reviewer; do
+  hermes -p "$p" plugins install file:///home/hermes/repos/hermes-metrics --enable
+done
+# mise à jour : même boucle avec `plugins update hermes-metrics`
+```
+
 ## Objectif
 
 « Le but de tout ça c'est d'agréger des données sur l'utilisation de mes tokens, et de monitorer des KPIs qui serviront à guider l'amélioration continue. » (Zacaria, 20/12/2026)
