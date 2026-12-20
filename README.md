@@ -12,8 +12,6 @@ Companion of [Pilotage](https://github.com/Zacaria/hermes-pilotage). MIT licence
 
 Plugin Hermes « Consommation » : un onglet (dashboard web + app desktop) et la commande `/usage-dashboard`. Il agrège l'usage des tokens de Hermes et suit les KPIs qui guident l'amélioration continue.
 
-Port de l'extension d'origine « Consommation » (archive `token-usage-dashboard.tar`, rapport de faisabilité joint à la carte `t_be506ed1` du board personal-projects).
-
 ## Ce que mesure l'onglet
 
 L'onglet rassemble les tokens par modèle, les travaux et leur niveau et les indicateurs existants de Pilotage. Les demandes et cartes en attente de toi ne sont pas listées ici : elles relèvent de Pilotage (0.3.5).
