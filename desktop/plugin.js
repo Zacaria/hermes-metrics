@@ -5,7 +5,7 @@ const {host, ROUTES_AREA, SIDEBAR_NAV_AREA} = sdk;
 let rest;
 const SDK = {React, fetchJSON: url => rest(url.slice('/api/plugins/hermes-metrics'.length), {})};
   const API = '/api/plugins/hermes-metrics/';
-  const VERSION = '0.3.5';
+  const VERSION = '0.3.6';
   // A unit with no recorded end stopped after its active time; only a unit still running reaches the window end.
   const unitEnd=(u,b)=>u.ended_at!=null?u.ended_at:(u.outcome==='en_cours'?b:u.started_at+(u.active_s||0));
   const desktop = true;

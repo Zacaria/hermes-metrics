@@ -5,7 +5,7 @@
   const h = SDK.React.createElement;
   const {useState, useEffect, useRef} = SDK.hooks;
   const API = '/api/plugins/hermes-metrics/';
-  const VERSION = '0.3.5';
+  const VERSION = '0.3.6';
   // A unit with no recorded end stopped after its active time; only a unit still running reaches the window end.
   const unitEnd=(u,b)=>u.ended_at!=null?u.ended_at:(u.outcome==='en_cours'?b:u.started_at+(u.active_s||0));
   const desktop = false;
