@@ -41,7 +41,7 @@ def test_registration_hooks_record_metadata(tmp_path, monkeypatch):
         def register_command(self, name, fn, description): self.command = fn
         def on_unload(self, fn): self.unload = fn
     ctx = Context(); module.register(ctx)
-    ctx.hooks['post_api_request'](usage={'input_tokens': 2}, session_id='s')
+    ctx.hooks['post_api_request'](usage={'input_tokens': 2}, session_id='s', model='claude-opus-5-5', provider='anthropic')
     ctx.hooks['post_api_request'](usage=object())
     ctx.hooks['on_human_input_request'](request_id='x', kind='clarify', session_id='s', platform='desktop', prompt='secret')
     ctx.hooks['on_human_input_resolved'](request_id='x', outcome='answered')
