@@ -30,17 +30,22 @@ def classify_message(content):
 def extract_turns(path, session_id, settings=None):
     uri = Path(path).resolve().as_uri() + '?mode=ro'
     with sqlite3.connect(uri, uri=True, timeout=5) as db:
-        rows = db.execute('SELECT role, content, timestamp FROM messages WHERE session_id=? ORDER BY timestamp, id', (session_id,)).fetchall()
+        cols = {row[1] for row in db.execute('PRAGMA table_info(messages)')}
+        tool = 'tool_name' if 'tool_name' in cols else 'NULL'
+        rows = db.execute(f'SELECT role, content, timestamp, {tool} FROM messages WHERE session_id=? ORDER BY timestamp, id', (session_id,)).fetchall()
     turns = []
     current = None
-    for role, content, timestamp in rows:
+    for role, content, timestamp, tool_name in rows:
         if role == 'user':
             if current is not None:
                 current['failed'] = classify_message(content) == 'correction'
                 turns.append(current)
-            current = {'started_at': timestamp, 'last': timestamp, 'active': 0, 'model_calls': 0, 'tool_calls': 0, 'failed': None}
+            current = {'started_at': timestamp, 'last': timestamp, 'ended_at': None, 'follow_up': classify_message(content), 'waited': False, 'active': 0, 'model_calls': 0, 'tool_calls': 0, 'failed': None}
         elif current is not None:
             if role in ('assistant', 'tool'):
+                current['ended_at'] = timestamp
+                if role == 'tool' and tool_name == 'clarify':
+                    current['waited'] = True
                 gap = max(0, timestamp - current['last'])
                 current['active'] += gap if gap <= 600 else 0
                 current['last'] = timestamp

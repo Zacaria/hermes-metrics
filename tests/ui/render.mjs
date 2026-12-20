@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 const require=createRequire('/home/hermes/repos/havesomecode/node_modules/react/package.json');
 const React=require('react'), {renderToStaticMarkup}=require('react-dom/server');
 const fixture=JSON.parse(readFileSync(new URL('../fixtures/summary.sample.json',import.meta.url)));
+const activity=JSON.parse(readFileSync(new URL('../fixtures/activity.sample.json',import.meta.url)));
 const source=readFileSync(new URL('../../dashboard/dist/index.js',import.meta.url),'utf8');
 let Page;
 const location={search:'',href:'http://localhost/consommation',hash:'',pathname:'/consommation'};
@@ -23,3 +24,20 @@ for(const tab of ['modeles','niveaux','travail','attente']) for(const [name,data
   if(tab==='attente' && name==='empty')assert.match(html,/commence à l&#x27;installation/);
   console.log('PASS',tab,name);
 }
+location.search='?tab=travail&periode=7';
+const charts=renderToStaticMarkup(React.createElement(Page,{initialData:fixture,initialActivity:activity}));
+for(const label of ['Sessions en parallèle','Unités de travail','Unités lancées','Durée et coût']) assert.ok(charts.includes(label),label);
+assert.match(charts,/<svg/);
+location.search='?tab=objectifs&periode=7';
+assert.match(renderToStaticMarkup(React.createElement(Page,{initialData:fixture,initialActivity:activity})),/Demandes sans intervention/);
+const tiny={...activity,period:{start:1000,end:1100},previous:{start:900,end:1000},units:[
+ ['main','p','A','m','simple',1000,1060,60,1,1,'ok',60,false,null],
+ ['main','p','B','m','simple',1030,1090,60,1,1,'ok',120,true,'new'],
+ ['main','p','C','m','simple',1070,1080,10,1,1,'ok',null,null,'correction'],
+ ['subagent','p','D','m','simple',1010,null,0,0,0,'ok',null,null,null] // no reply recorded: lasts its active time, not until the window end
+],previous_units:[]};
+const metrics=renderToStaticMarkup(React.createElement(Page,{initialData:fixture,initialActivity:tiny}));
+assert.match(metrics,/1,4 ×/); // 130 seconds of work over a 90-second union
+assert.match(metrics,/50 %/); // autonomy and corrections
+assert.match(metrics,/1,5 min/); // median relaunch, in seconds
+console.log('PASS activity metrics and charts');

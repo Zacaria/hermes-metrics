@@ -67,3 +67,28 @@ Règles :
 - `units` est limité à 200 lignes, complexes d'abord puis par durée.
 - `errors` liste en français les sources illisibles (ex. « KPIs Pilotage indisponibles »).
 - `warming: true` : le cache se remplit, les chiffres sont partiels ; l'interface le dit et recharge après 5 s.
+
+## `GET activity?days=1|7|30|90`
+
+Lecture seule. `days` vaut 7 par défaut ; toute autre valeur entière donne HTTP 422 (`days must be 1, 7, 30 or 90`). Les dates sont en secondes epoch, les durées en secondes et les coûts en dollars US estimés.
+
+```json
+{
+  "generated_at": 1766190000, "warming": false,
+  "period": {"days": 7, "start": 1765585200, "end": 1766190000},
+  "previous": {"start": 1764980400, "end": 1765585200},
+  "columns": ["kind", "profile", "title", "model", "level", "started_at", "ended_at", "active_s", "tokens", "api_cost_usd", "outcome", "relaunch_s", "waited", "follow_up"],
+  "units": [],
+  "previous_columns": ["kind", "started_at", "ended_at", "relaunch_s", "waited", "follow_up"],
+  "previous_units": [],
+  "fine_since": null,
+  "fine": {"bucket_s": 300, "models": [], "points": []},
+  "daily": {"bucket": "day", "models": [], "points": []},
+  "goals": {"parallelism": 1.5, "autonomy": 97, "relaunch_minutes": 2, "correction": 10},
+  "errors": []
+}
+```
+
+`units` est un tableau de tableaux ordonnés selon `columns`, sans limite de taille, pour les unités dont le début appartient à la période courante. `previous_units` suit `previous_columns` pour la période précédente de même durée et ne sert qu'aux comparaisons de tendance. Titres limités à 60 caractères, coûts arrondis à trois décimales, durées à la seconde. Les définitions et résultats sont identiques à `summary`. `ended_at` est le dernier message assistant/outils pour un tour, la fin de session (ou son dernier message) pour un sous-agent et la fin du run pour Kanban ; `null` quand aucune réponse n'a été enregistrée (l'interface prend alors début + `active_s`, et seule une unité `en_cours` court jusqu'à la fin de la fenêtre). `follow_up` classe le message d'un tour principal (`new`, `continue`, `correction`) et vaut `null` pour le premier tour d'une session ou hors agent principal. `relaunch_s` vaut le délai jusqu'à une continuation ou correction, dans la limite de quatre heures ; sinon `null`. `waited` indique une attente humaine pour les seuls tours principaux, sinon `null`.
+
+`fine` compte les tokens des appels enregistrés par le plugin, par tranche de 300 secondes ; `fine_since` indique le premier appel enregistré ou `null`. `daily` est horaire pour un jour, quotidien sinon, et suit l'attribution de `summary` ; les modèles hors des six premiers y sont regroupés sous `Autres`. Dans les deux séries, chaque point est `[epoch, [tokens par modèle]]`, selon l'ordre de `models`. Les objectifs sont configurables dans les réglages du plugin. La réponse est compressée en gzip quand le client l'accepte (90 jours ≈ 6 Mo de JSON, ≈ 1 Mo compressé). Cache de 180 secondes : `warming` signale un calcul en cours ou une réponse périmée ; un résultat partiel ne remplace pas un résultat complet.

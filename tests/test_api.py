@@ -10,6 +10,8 @@ def test_remount_reloads_local_aggregation(tmp_path, monkeypatch):
     (tmp_path / 'plugin_api.py').write_text(source.read_text())
     summary = tmp_path / 'hm_summary.py'
     summary.write_text("def get_cached(days): return {'revision': 'first'}\n")
+    activity = tmp_path / 'hm_activity.py'
+    activity.write_text("def get_cached(days): return {'revision': 'first'}\n")
     monkeypatch.syspath_prepend(str(tmp_path))
 
     def mount():
@@ -18,15 +20,21 @@ def test_remount_reloads_local_aggregation(tmp_path, monkeypatch):
         spec.loader.exec_module(module)
         return module
 
-    previous = sys.modules.pop('hm_summary', None)
+    previous = {name: sys.modules.pop(name, None) for name in ('hm_summary', 'hm_activity')}
     try:
-        assert mount().get_summary(7)['revision'] == 'first'
+        mounted = mount()
+        assert mounted.get_summary(7)['revision'] == 'first'
+        assert mounted.activity.get_cached(7)['revision'] == 'first'
         summary.write_text("def get_cached(days): return {'revision': 'second version'}\n")
-        assert mount().get_summary(7)['revision'] == 'second version'
+        activity.write_text("def get_cached(days): return {'revision': 'second version'}\n")
+        mounted = mount()
+        assert mounted.get_summary(7)['revision'] == 'second version'
+        assert mounted.activity.get_cached(7)['revision'] == 'second version'
     finally:
-        sys.modules.pop('hm_summary', None)
-        if previous is not None:
-            sys.modules['hm_summary'] = previous
+        for name, module in previous.items():
+            sys.modules.pop(name, None)
+            if module is not None:
+                sys.modules[name] = module
 
 
 def test_summary_contract_and_missing_data(tmp_path, monkeypatch):

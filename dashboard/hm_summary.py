@@ -43,7 +43,7 @@ def cache(root):
     p = cache_path(root)
     p.parent.mkdir(parents=True, exist_ok=True)
     c = sqlite3.connect(p, timeout=5)
-    c.executescript('CREATE TABLE IF NOT EXISTS turns (path TEXT, session_id TEXT, activity REAL, data TEXT, PRIMARY KEY(path,session_id)); CREATE TABLE IF NOT EXISTS summaries (days INTEGER PRIMARY KEY, ts REAL, data TEXT); CREATE TABLE IF NOT EXISTS kpis (days INTEGER PRIMARY KEY, ts REAL, data TEXT);')
+    c.executescript('DROP TABLE IF EXISTS turns; CREATE TABLE IF NOT EXISTS turns_v2 (path TEXT, session_id TEXT, activity REAL, data TEXT, PRIMARY KEY(path,session_id)); CREATE TABLE IF NOT EXISTS summaries (days INTEGER PRIMARY KEY, ts REAL, data TEXT); CREATE TABLE IF NOT EXISTS kpis (days INTEGER PRIMARY KEY, ts REAL, data TEXT);')
     return c
 
 
@@ -70,11 +70,11 @@ def empty(days, root):
 
 def cached_turns(c, path, session, settings):
     key = str(path.resolve()); activity = session['last_activity_at'] or session['started_at']
-    row = c.execute('SELECT activity,data FROM turns WHERE path=? AND session_id=?', (key, session['id'])).fetchone()
+    row = c.execute('SELECT activity,data FROM turns_v2 WHERE path=? AND session_id=?', (key, session['id'])).fetchone()
     if row and row[0] == activity:
         return json.loads(row[1])
     turns = extract_turns(path, session['id'], settings)
-    c.execute('INSERT OR REPLACE INTO turns VALUES (?,?,?,?)', (key, session['id'], activity, json.dumps(turns)))
+    c.execute('INSERT OR REPLACE INTO turns_v2 VALUES (?,?,?,?)', (key, session['id'], activity, json.dumps(turns)))
     return turns
 
 
@@ -156,7 +156,7 @@ def read_base(path, previous, now, attempts=3):
             time.sleep(1.5)
 
 
-def calculate(days, root=None):
+def calculate(days, root=None, _capture=None):
     root = Path(root or root_path()); result = empty(days, root); result['warming'] = False
     now = result['period']['end']; start = result['period']['start']; previous = start-days*86400
     th = result['thresholds']; settings = {f'{k}_{suffix}': th[k][i] for k in th for i, suffix in enumerate(('low', 'high'))}
@@ -273,6 +273,8 @@ def calculate(days, root=None):
         data=kpis(root, days, c); overview['sans_toi']={k:data['kpi1_sans_toi'].get(k) for k in ('pct','numerateur','denominateur')}; p=data['kpi2_tokens']['per_delivered_card']; overview['tokens_per_card']={'value':p.get('all_in_tokens'),'cards':p.get('cards_with_sessions')}
     except Exception:
         errors.append('KPIs Pilotage indisponibles')
+    if _capture is not None:
+        _capture.update(units=units, sessions=sessions, settings=settings)
     c.commit(); c.close(); return result
 
 

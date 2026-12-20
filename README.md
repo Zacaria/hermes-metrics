@@ -8,6 +8,10 @@ Port de l'extension d'origine « Consommation » (archive `token-usage-dashboard
 
 L'onglet rassemble les tokens par modèle, les travaux et leur niveau, les attentes humaines et les indicateurs existants de Pilotage.
 
+### Explorer l’activité
+
+Dans **Modèles**, glisser sur la courbe sélectionne une plage ; « Retour » et « Période entière » permettent de revenir en arrière. Cette plage filtre les graphiques et la liste de travail, sans modifier les chiffres clés. Le détail à l'heure ou par cinq minutes dépend des données enregistrées depuis l'installation. **Travail** montre le parallélisme, les unités et leur durée et coût estimé. **Objectifs** compare les indicateurs à la période précédente et aux seuils configurés dans Plugins › Consommation › Réglages ; une mesure absente est indiquée « non mesuré ».
+
 ## Comment c'est calculé
 
 La complexité utilise les seuils de la décision 2 et exclut les tokens. Les coûts sont des équivalents tarif API estimés et les abonnements sont indiqués comme inclus. Les données historiques sont lues en lecture seule et rattachées à la date de début de session ; les événements fins sont enregistrés à partir de l'installation. Les tokens des tours sont répartis selon leur nombre de réponses du modèle. Les interruptions de plus de dix minutes ne comptent pas dans leur durée active.

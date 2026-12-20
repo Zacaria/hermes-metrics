@@ -1,0 +1,179 @@
+"""Detailed activity projection over the same work units as the summary."""
+import collections
+import datetime as dt
+import json
+import math
+import sqlite3
+import threading
+import time
+from pathlib import Path
+
+try:
+    from . import hm_summary as summary
+except ImportError:
+    import hm_summary as summary
+
+COLUMNS = ['kind', 'profile', 'title', 'model', 'level', 'started_at', 'ended_at', 'active_s', 'tokens', 'api_cost_usd', 'outcome', 'relaunch_s', 'waited', 'follow_up']
+# The previous period only feeds the trend comparison, so it carries the timing fields alone.
+PREVIOUS_COLUMNS = ['kind', 'started_at', 'ended_at', 'relaunch_s', 'waited', 'follow_up']
+LOCK = threading.Lock()
+WORKING = set()
+GOALS = {'parallelism': (1.5, 1, 20), 'autonomy': (97, 0, 100), 'relaunch_minutes': (2, 0, 240), 'correction': (10, 0, 100)}
+
+
+def goals(root):
+    try:
+        import yaml
+        cfg = yaml.safe_load((root / 'config.yaml').read_text()) or {}
+        values = cfg.get('plugins', {}).get('entries', {}).get('hermes-metrics', {}).get('settings', {})
+    except Exception:
+        values = {}
+    result = {}
+    for key, (default, low, high) in GOALS.items():
+        value = values.get('goal_' + key)
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            value = default
+        result[key] = max(low, min(high, value))
+    return result
+
+
+def empty(days, root):
+    now = time.time(); start = now - days * 86400
+    return {'generated_at': now, 'warming': True, 'period': {'days': days, 'start': start, 'end': now}, 'previous': {'start': start-days*86400, 'end': start}, 'columns': COLUMNS, 'units': [], 'previous_columns': PREVIOUS_COLUMNS, 'previous_units': [], 'fine_since': None, 'fine': {'bucket_s': 300, 'models': [], 'points': []}, 'daily': {'bucket': 'hour' if days == 1 else 'day', 'models': [], 'points': []}, 'goals': goals(root), 'errors': []}
+
+
+def series(points, keep=6):
+    models, rows = summary.fold_series(points, keep=keep)
+    return models, [[r['t'], [r['by_model'].get(m, 0) for m in models]] for r in rows]
+
+
+def calculate(days, root=None):
+    root = Path(root or summary.root_path()); capture = {}
+    base = summary.calculate(days, root, _capture=capture)
+    result = empty(days, root); result.update(generated_at=base['generated_at'], warming=False, period=base['period'])
+    start = result['period']['start']; now = result['period']['end']; previous = start-days*86400
+    result['previous'] = {'start': previous, 'end': start}
+    result['errors'] = [e for e in base['errors'] if e != 'KPIs Pilotage indisponibles']
+    waits = collections.defaultdict(list); calls = []; fine_since = None
+    events = root/'plugin-data/hermes-metrics/events.db'
+    if events.exists():
+        try:
+            with summary.ro(events) as db:
+                fine_since = db.execute('SELECT min(ts) FROM calls').fetchone()[0]
+                calls = db.execute('SELECT ts,model,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens FROM calls WHERE ts>=? AND ts<?', (start, now)).fetchall()
+                for w in db.execute('SELECT session_id,requested_at,resolved_at FROM waits WHERE requested_at<? AND (resolved_at IS NULL OR resolved_at>=?)', (now, previous)):
+                    waits[w['session_id']].append((w['requested_at'], w['resolved_at']))
+        except Exception:
+            result['errors'].append('Événements indisponibles')
+    result['fine_since'] = fine_since
+    fine = collections.defaultdict(collections.Counter)
+    hourly = collections.defaultdict(collections.Counter)
+    for call in calls:
+        value = sum(call[k+'_tokens'] or 0 for k in summary.BUCKETS)
+        model = call['model'] or 'inconnu'
+        fine[math.floor(call['ts']/300)*300][model] += value
+        hour = dt.datetime.fromtimestamp(call['ts'], summary.PARIS).replace(minute=0,second=0,microsecond=0).timestamp()
+        hourly[hour][model] += value
+    result['fine']['models'], result['fine']['points'] = series(fine, keep=len({m for row in fine.values() for m in row}))
+    # Summary attributes historical consumption to the session start; one-day series
+    # switches to recorded calls when there are any, just like summary.
+    daily = collections.defaultdict(collections.Counter)
+    if days == 1 and calls:
+        daily = hourly
+    else:
+        states = [root/'state.db'] + sorted((root/'profiles').glob('*/state.db'))
+        for path in (p for p in states if p.exists()):
+            try:
+                _, usage = summary.read_base(path, start, now)
+                for row in usage:
+                    d = dt.datetime.fromtimestamp(row['started_at'], summary.PARIS)
+                    d = d.replace(minute=0, second=0, microsecond=0) if days == 1 else d.replace(hour=0, minute=0, second=0, microsecond=0)
+                    daily[d.timestamp()][row['model']] += sum(row[k+'_tokens'] or 0 for k in summary.BUCKETS)
+            except Exception:
+                if 'Base de sessions illisible : '+str(path) not in result['errors']:
+                    result['errors'].append('Base de sessions illisible : '+str(path))
+    result['daily']['models'], result['daily']['points'] = series(daily)
+    details = {}; c = summary.cache(root)
+    try:
+        for s in capture['sessions']:
+            if s.get('source') not in ('kanban', 'subagent', 'cron'):
+                try:
+                    turns = summary.cached_turns(c, s['_path'], s, capture['settings'])
+                    for i, t in enumerate(turns):
+                        stop = turns[i-1]['ended_at'] if i else None
+                        delay = t['started_at'] - stop if stop is not None and t['follow_up'] != 'new' else None
+                        delay = round(delay) if delay is not None and 0 < delay <= 14400 else None
+                        end = turns[i+1]['started_at'] if i+1 < len(turns) else (s.get('ended_at') or now)
+                        waited = t['waited'] or any(a < end and (b is None or b >= t['started_at']) for a,b in waits.get(s['id'], []))
+                        details['turn:'+s['id']+':'+str(i)] = (t['ended_at'], delay, waited, t['follow_up'] if i else None)
+                except Exception:
+                    result['errors'].append('Messages de session illisibles : '+s['id'])
+            elif s.get('source') == 'subagent':
+                end = s.get('ended_at')
+                if end is None:
+                    try:
+                        with summary.ro(s['_path']) as db:
+                            end = db.execute("SELECT max(timestamp) FROM messages WHERE session_id=? AND role IN ('assistant','tool')", (s['id'],)).fetchone()[0]
+                    except Exception:
+                        result['errors'].append('Messages de session illisibles : '+s['id'])
+                details['session:'+s['id']] = (end, None, None, None)
+    finally:
+        c.close()
+    for path in (root/'kanban/boards').glob('*/kanban.db'):
+        if path.parent.name.startswith('_'): continue
+        try:
+            with summary.ro(path) as db:
+                for r in db.execute('SELECT id,ended_at FROM task_runs WHERE started_at>=? AND started_at<?', (previous,now)):
+                    details[f"run:{path.parent.name}:{r['id']}"] = (r['ended_at'], None, None, None)
+        except Exception:
+            err = 'Base Kanban illisible : '+str(path)
+            if err not in result['errors']: result['errors'].append(err)
+    def stamp(t):
+        return round(t) if t is not None else None
+    for u in capture['units']:
+        if not previous <= u['started_at'] < now: continue
+        end, delay, waited, follow = details.get(u['id'], (None, None, None, None))
+        row = dict(u, started_at=stamp(u['started_at']), ended_at=stamp(end), relaunch_s=delay, waited=waited, follow_up=follow,
+                   active_s=round(u['active_minutes']*60) if u['active_minutes'] is not None else None,
+                   api_cost_usd=round(u['api_cost_usd'],3) if u['api_cost_usd'] is not None else None,
+                   title=u['title'][:60] if u['title'] else u['title'])
+        if u['started_at'] >= start:
+            result['units'].append([row.get(k) for k in COLUMNS])
+        else:
+            result['previous_units'].append([row.get(k) for k in PREVIOUS_COLUMNS])
+    return result
+
+
+def get_cached(days):
+    root = summary.root_path(); key = (str(root), str(summary.cache_path(root)), days)
+    cached = None; stale = True
+    try:
+        with summary.ro(summary.cache_path(root)) as c:
+            row = c.execute('SELECT ts,data FROM activities WHERE days=?', (days,)).fetchone()
+            if row:
+                cached = json.loads(row[1]); stale = time.time()-row[0] > 180
+    except (sqlite3.Error, OSError, ValueError):
+        pass
+    if stale:
+        with LOCK:
+            if key not in WORKING:
+                WORKING.add(key)
+                def work():
+                    try:
+                        value = calculate(days, root)
+                        with summary.cache(root) as c:
+                            c.execute('CREATE TABLE IF NOT EXISTS activities (days INTEGER PRIMARY KEY, ts REAL, data TEXT)')
+                            c.execute('BEGIN IMMEDIATE')
+                            current = c.execute('SELECT data FROM activities WHERE days=?', (days,)).fetchone()
+                            if current and value['errors'] and not json.loads(current[0]).get('errors'):
+                                return
+                            c.execute('INSERT OR REPLACE INTO activities VALUES (?,?,?)', (days,time.time(),json.dumps(value)))
+                    except Exception:
+                        pass
+                    finally:
+                        with LOCK: WORKING.discard(key)
+                threading.Thread(target=work, daemon=True, name='metrics-activity').start()
+    if cached:
+        cached['warming'] = stale
+        return cached
+    return empty(days, root)
