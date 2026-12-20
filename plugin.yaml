@@ -1,6 +1,6 @@
 name: hermes-metrics
 label: Consommation
-version: 0.2.0
+version: 0.2.1
 requires_hermes: ">=1.0.4"
 author: Zacaria Chtatar
 description: Consommation de tokens et indicateurs de travail Hermes.
