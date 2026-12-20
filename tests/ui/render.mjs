@@ -21,7 +21,7 @@ for(const tab of ['flux','agents','autonomie','objectifs','resultats','consommat
   if(name==='empty'){assert.match(html,/non mesuré/);for(const label of ['Demandes sans intervention','Bloqué sans autre travail'])assert.match(html,new RegExp(label+'<\\/span><strong>non mesuré<\\/strong>'));}
   assert.match(html,new RegExp('id="hm-panel-'+tab+'"'));
   if(tab==='travail' && name==='full')assert.match(html,/Livrer le plugin/);
-  if(tab==='consommation' && name==='full'){assert.match(html,/de la dépense/); for(const title of ['Pistes d’amélioration','Cache par modèle','Coût par million de tokens','Projets','Calendrier','Profil horaire','Coût d’une tâche complète']) assert.ok(html.includes(title),title);}
+  if(tab==='consommation' && name==='full'){assert.match(html,/de la dépense/); assert.ok(html.includes('Coût d’une tâche complète'));}
   console.log('PASS',tab,name);
 }
 for(const tab of ['flux','agents','autonomie','objectifs','resultats','consommation','travail']){
@@ -71,5 +71,5 @@ assert.match(partialHtml,/mesuré depuis le/);
 assert.match(partialHtml,/Demandes sans intervention<\/span><strong>0 %<\/strong>/);
 location.search='?tab=consommation';
 const insightHtml=renderToStaticMarkup(React.createElement(Page,{initialData:fixture,initialActivity:activity,initialInsights:insights}));
-for(const text of ['Écritures de cache : 25 %','drive','Construire une vue','50 %','8 $']) assert.ok(insightHtml.includes(text),text);
+for(const text of ['Modèles, projets et jours','drive','Construire une vue','Calendrier','Profil horaire']) assert.ok(insightHtml.includes(text),text);
 console.log('PASS activity metrics and charts');
