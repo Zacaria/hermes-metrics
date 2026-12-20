@@ -46,6 +46,13 @@ def test_aggregation_real_schema_and_turn_cache(tmp_path, monkeypatch):
     assert any(u['kind']=='main' for u in b['units'])
 
 
+def test_chart_series_fold_small_models_and_context_variants():
+    points = {0: {'claude-opus-5-5[1m]': 50, 'claude-opus-5-5': 10, 'a': 9, 'b': 8, 'c': 7, 'd': 1}}
+    models, folded = summary.fold_series(points, keep=4)
+    assert models == ['claude-opus-5-5', 'a', 'b', 'c', 'Autres']
+    assert folded == [{'t': 0, 'by_model': {'claude-opus-5-5': 60, 'a': 9, 'b': 8, 'c': 7, 'Autres': 1}}]
+
+
 def test_readonly_connection_rejects_writes(tmp_path):
     path = tmp_path/'state.db'
     with sqlite3.connect(path) as db: db.execute('create table t(x)')

@@ -4,6 +4,7 @@ import datetime as dt
 import json
 import logging
 import os
+import re
 import sqlite3
 import statistics
 import subprocess
@@ -88,6 +89,32 @@ def kpis(root, days, c):
     return data
 
 
+def model_name(model):
+    # « [1m] » marks the 1M-context variant of the same model: one model, one row.
+    return re.sub(r'\[1m\]$', '', model or '', flags=re.I) or 'inconnu'
+
+
+def fold_series(points, keep=4):
+    """Merge context variants, keep the `keep` biggest models over the period and fold the rest into « Autres »."""
+    merged = {t: collections.Counter() for t in points}
+    for t, by_model in points.items():
+        for m, v in by_model.items():
+            merged[t][model_name(m)] += v
+    totals = collections.Counter()
+    for counter in merged.values():
+        totals.update(counter)
+    top = [m for m, _ in totals.most_common(keep)]
+    rest = len(totals) > keep
+    folded = []
+    for t in sorted(merged):
+        row = {m: merged[t][m] for m in top if merged[t][m]}
+        other = sum(v for m, v in merged[t].items() if m not in top)
+        if other:
+            row['Autres'] = other
+        folded.append({'t': t, 'by_model': row})
+    return top + (['Autres'] if rest else []), folded
+
+
 def read_base(path, previous, now, attempts=3):
     # The gateway writes to these bases constantly; a long read can meet a busy WAL. Retry before giving up.
     for attempt in range(attempts):
@@ -114,9 +141,9 @@ def calculate(days, root=None):
         try:
             rows, usage = read_base(path, previous, now)
             for r in rows:
-                s = dict(r); s['_path'] = path; s['profile'] = profile; sessions.append(s)
+                s = dict(r); s['model'] = model_name(s.get('model')) if s.get('model') else None; s['_path'] = path; s['profile'] = profile; sessions.append(s)
             for r0 in usage:
-                r = dict(r0); idx = 0 if r['started_at'] >= start else 1
+                r = dict(r0); r['model'] = model_name(r['model']); idx = 0 if r['started_at'] >= start else 1
                 counts = {k: int(r[k+'_tokens'] or 0) for k in BUCKETS}; total = sum(counts.values()); totals[idx].update(counts)
                 pr = price_usage(r['model'], r['billing_provider'], r)
                 cost = pr['api_equivalent_usd']; costs[idx].append(cost)
@@ -191,7 +218,7 @@ def calculate(days, root=None):
         result['models'].append({'model':m['model'],'provider':m['provider'],'billing':m['billing'],'sessions':len(m['sessions_set']),'calls':m['calls'],'tokens':t,'api_cost_usd':cost_total(m['costs']),'pricing_known':all(x is not None for x in m['costs'])})
     result['models'].sort(key=lambda m:m['tokens']['total'], reverse=True)
     overview['api_cost_usd'] = {'value': cost, 'previous': prevcost, 'included_share': included_cost/cost if cost else None}
-    result['series']['models'] = sorted({m['model'] for m in result['models']}); result['series']['points'] = [{'t':t,'by_model':dict(v)} for t,v in sorted(series.items())]
+    result['series']['models'], result['series']['points'] = fold_series({t: dict(v) for t, v in series.items()})
     matrix = {}
     for u in current:
         if not u['level'] or not u['model']: continue
@@ -222,7 +249,8 @@ def calculate(days, root=None):
                         for row in calls:
                             timestamp=dt.datetime.fromtimestamp(row['ts'],PARIS).replace(minute=0,second=0,microsecond=0).timestamp()
                             hourly[timestamp][row['model'] or 'inconnu'] += sum(row[k+'_tokens'] or 0 for k in BUCKETS)
-                        result['series']={'bucket':'hour','models':sorted({m for x in hourly.values() for m in x}),'points':[{'t':t,'by_model':dict(v)} for t,v in sorted(hourly.items())],'note':'Détail enregistré depuis l’installation du plugin.'}
+                        models_h, points_h = fold_series({t: dict(v) for t, v in hourly.items()})
+                        result['series']={'bucket':'hour','models':models_h,'points':points_h,'note':'Détail enregistré depuis l’installation du plugin.'}
         except Exception:
             errors.append('Événements indisponibles')
     try:
