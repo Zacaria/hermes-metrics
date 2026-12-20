@@ -8,6 +8,10 @@ hermes plugins install Zacaria/hermes-metrics --enable
 
 Companion of [Pilotage](https://github.com/Zacaria/hermes-pilotage). MIT licence.
 
+![Onglet Consommation : chiffres clés, pistes d'amélioration, évolution dans le temps](docs/img/vue-ensemble.png)
+
+*Captures faites avec les données d'exemple de `tests/fixtures/`, pas avec un vrai usage.*
+
 ---
 
 Plugin Hermes « Consommation » : un onglet (dashboard web + app desktop) et la commande `/usage-dashboard`. Il agrège l'usage des tokens de Hermes et suit les KPIs qui guident l'amélioration continue.
@@ -20,9 +24,13 @@ L'onglet rassemble les tokens par modèle, les travaux et leur niveau et les ind
 
 L'en-tête affiche la version du plugin (« v0.4.2 »), lue dans le bundle chargé par la page : après un rechargement, c'est la preuve que la nouvelle version tourne. **Flux**, **Agents**, **Autonomie** et **Résultats** portent leurs vues propres. Les validations manuelles sont enregistrées depuis la 0.3.0 : règle et choix seulement, jamais la commande.
 
+<img src="docs/img/mobile.png" alt="Onglet Consommation sur mobile (390 px)" width="260" align="right">
+
 Le bandeau présente aussi parallélisme, autonomie, temps bloqué et cartes livrées ; le sélecteur de **Modèles** permet de changer de métrique du graphique.
 
 Dans **Modèles**, tirer sur les colonnes sélectionne une plage ; « Retour » et « Période entière » permettent de revenir en arrière. Cette plage filtre les graphiques et la liste de travail, sans modifier les chiffres clés. Le détail à l'heure ou par cinq minutes dépend des données enregistrées depuis l'installation. **Travail** montre le parallélisme, les unités et leur durée et coût estimé. Dans « Durée et coût », chaque point est une unité : le survol (ou un tap sur mobile) affiche son titre, son modèle, sa durée et son coût ; les 10 plus coûteuses et les 10 plus longues sont cerclées et nommées dans la bulle. Au-delà de 2 000 unités, les points superposés (même cellule de 3 px) sont regroupés derrière le plus coûteux, dont la bulle liste les autres. **Objectifs** compare les indicateurs à la période précédente et aux seuils configurés dans Plugins › Consommation › Réglages ; une mesure absente est indiquée « non mesuré ».
+
+![Onglet Objectifs : indicateurs, période précédente, seuil et statut](docs/img/objectifs.png)
 
 ## Vues de consommation (0.4.2)
 
