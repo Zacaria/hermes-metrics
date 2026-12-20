@@ -36,3 +36,14 @@ def test_bad_payloads_do_not_raise(tmp_path):
     with sqlite3.connect(tmp_path / 'plugin-data/hermes-metrics/events.db') as db:
         assert db.execute('select count(*) from calls').fetchone() == (0,), 'a call with no model is not recorded'
     recorder.close()
+
+
+def test_approval_choice_is_recorded_without_the_command(tmp_path):
+    recorder = EventRecorder(tmp_path)
+    recorder.approval(session_id='s', pattern_key='rm -rf', description='delete files', choice='once', command='rm -rf /secret')
+    recorder.approval(session_id='s', pattern_key='x', description='y', choice=None)
+    recorder.flush()
+    with sqlite3.connect(tmp_path / 'plugin-data/hermes-metrics/events.db') as db:
+        rows = db.execute('select session_id,pattern_key,description,choice from approvals').fetchall()
+    assert rows == [('s', 'rm -rf', 'delete files', 'once')]
+    recorder.close()

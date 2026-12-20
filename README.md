@@ -10,6 +10,8 @@ L'onglet rassemble les tokens par modèle, les travaux et leur niveau, les atten
 
 ### Explorer l’activité
 
+L'en-tête affiche la version du plugin (« v0.3.0 »), lue dans le bundle chargé par la page : après un rechargement, c'est la preuve que la nouvelle version tourne. **Flux**, **Agents**, **Autonomie** et **Résultats** portent leurs vues propres. Les validations manuelles sont enregistrées depuis la 0.3.0 : règle et choix seulement, jamais la commande.
+
 Dans **Modèles**, glisser sur la courbe sélectionne une plage ; « Retour » et « Période entière » permettent de revenir en arrière. Cette plage filtre les graphiques et la liste de travail, sans modifier les chiffres clés. Le détail à l'heure ou par cinq minutes dépend des données enregistrées depuis l'installation. **Travail** montre le parallélisme, les unités et leur durée et coût estimé. **Objectifs** compare les indicateurs à la période précédente et aux seuils configurés dans Plugins › Consommation › Réglages ; une mesure absente est indiquée « non mesuré ».
 
 ## Comment c'est calculé

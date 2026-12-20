@@ -72,3 +72,4 @@
 @media(max-width:640px){.hm-root .hm-line-labels,.hm-root .hm-tick-mobile-extra{display:none}.hm-root .hm-y-axis{width:42px;font-size:10px}.hm-root .hm-x-axis{font-size:10px}.hm-root .hm-gantt-row{height:auto}.hm-root .hm-gantt-axis{margin-left:0;gap:5px;font-size:9px}.hm-root .hm-gantt-axis span:nth-child(2){display:none}}
 
 .hm-root .hm-version{display:inline-block;margin-left:12px;vertical-align:middle;font-size:12px;font-weight:600;letter-spacing:.04em;color:var(--ui-text-secondary,var(--color-text-secondary,var(--muted-foreground)));border:1px solid var(--ui-stroke-secondary,color-mix(in srgb,var(--midground-base,var(--foreground)) 15%,transparent));border-radius:999px;padding:2px 9px}
+.hm-root .hm-static{cursor:default}.hm-root .hm-static small{display:block;margin-top:6px;font-size:12px;color:var(--ui-text-secondary,var(--color-text-secondary,var(--muted-foreground)))}
