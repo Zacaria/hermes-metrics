@@ -112,7 +112,10 @@ def test_synthetic_fixture_cross_filters():
     assert data['period'] == activity['period'] == summary['period']
     facts = data['facts']; rows = facts['rows']
     assert len(facts['models']) == len(facts['projects']) == 3
-    assert all(data['period']['start'] <= row[0] < data['period']['end'] for row in rows)
+    start, end = data['period']['start'], data['period']['end']
+    assert all(2*start-end <= row[0] < end for row in rows)
+    assert any(row[0] < start for row in rows)
+    assert any(row[0] >= start for row in rows)
     assert all(len(row) == len(facts['columns']) for row in rows)
     def totals(rows, key):
         out = {}

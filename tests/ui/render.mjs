@@ -31,7 +31,7 @@ for(const tab of ['flux','agents','autonomie','objectifs','resultats','consommat
   for(const name of ['Parallélisme moyen','Demandes sans intervention','Bloqué sans autre travail','Cartes livrées'])assert.ok(html.includes(name),name);
 }
 const band=search=>{location.search=search;return renderToStaticMarkup(React.createElement(Page,{initialData:fixture,initialActivity:activity})).match(/<section class="hm-figures" aria-label="Chiffres clés">.*?<\/section>/)[0];};
-assert.equal((band('').match(/<button /g)||[]).length,9);
+assert.equal((band('').match(/<button /g)||[]).length,11);
 assert.match(band(''),/aria-label="Parallélisme moyen : .*?, ouvrir le détail"/);
 assert.match(band(''),/[▲▼=]/);
 const comparison=structuredClone(fixture);comparison.overview.units.previous=1000;comparison.overview.tokens.previous=comparison.overview.tokens.value;comparison.overview.api_cost_usd.previous=2000;
@@ -71,5 +71,14 @@ assert.match(partialHtml,/mesuré depuis le/);
 assert.match(partialHtml,/Demandes sans intervention<\/span><strong>0 %<\/strong>/);
 location.search='?tab=consommation';
 const insightHtml=renderToStaticMarkup(React.createElement(Page,{initialData:fixture,initialActivity:activity,initialInsights:insights}));
-for(const text of ['Modèles, projets et jours','drive','Construire une vue','Calendrier','Profil horaire']) assert.ok(insightHtml.includes(text),text);
+for(const text of ['Modèles, projets et jours','drive','Construire une vue','Calendrier','Profil horaire','Réutilisation du cache','Coût par million','Pistes d’amélioration','atelier : projet dominant']) assert.ok(insightHtml.includes(text),text);
+assert.match(insightHtml,/id="hm-pistes"/);assert.match(insightHtml,/équivalent API par million de tokens/);
+assert.match(insightHtml,/Réutilisation du cache<\/span><strong>57,5 %<\/strong>/);
+assert.match(insightHtml,/Coût par million<\/span><strong>5,37 \$<\/strong>/);
+assert.match(insightHtml,/▲ \+15 %/);assert.match(insightHtml,/▼ −43 %/);
+const unpriced=structuredClone(insights);for(const row of unpriced.facts.rows)row[8]=null;
+const noCost=renderToStaticMarkup(React.createElement(Page,{initialData:fixture,initialActivity:activity,initialInsights:unpriced}));
+assert.match(noCost,/Coût par million<\/span><strong>non mesuré<\/strong>/);
+const warming=structuredClone(insights);warming.warming=true;warming.pistes=[];
+assert.match(renderToStaticMarkup(React.createElement(Page,{initialData:fixture,initialInsights:warming})),/Calcul des pistes…/);
 console.log('PASS activity metrics and charts');

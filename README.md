@@ -1,4 +1,4 @@
-# hermes-metrics 0.4.1
+# hermes-metrics 0.4.2
 
 A « Consommation » (usage) tab for [Hermes Agent](https://hermes-agent.nousresearch.com/docs): tokens and API-equivalent cost per model, project and task, cache reuse, a 53-week calendar, how long and how much each unit of work took, and ranked improvement leads. It reads your Hermes `state.db` read-only and records finer events through plugin hooks. Works in the web dashboard and the desktop app, follows the Hermes theme. The interface is in French.
 
@@ -20,7 +20,7 @@ L'onglet rassemble les tokens par modèle, les travaux et leur niveau et les ind
 
 ### Explorer l’activité
 
-L'en-tête affiche la version du plugin (« v0.4.1 »), lue dans le bundle chargé par la page : après un rechargement, c'est la preuve que la nouvelle version tourne. **Flux**, **Agents**, **Autonomie** et **Résultats** portent leurs vues propres. Les validations manuelles sont enregistrées depuis la 0.3.0 : règle et choix seulement, jamais la commande.
+L'en-tête affiche la version du plugin (« v0.4.2 »), lue dans le bundle chargé par la page : après un rechargement, c'est la preuve que la nouvelle version tourne. **Flux**, **Agents**, **Autonomie** et **Résultats** portent leurs vues propres. Les validations manuelles sont enregistrées depuis la 0.3.0 : règle et choix seulement, jamais la commande.
 
 Le bandeau présente aussi parallélisme, autonomie, temps bloqué et cartes livrées ; le sélecteur de **Modèles** permet de changer de métrique du graphique.
 
