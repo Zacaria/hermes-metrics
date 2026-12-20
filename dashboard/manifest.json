@@ -3,7 +3,7 @@
   "label": "Consommation",
   "description": "Consommation et indicateurs de travail Hermes.",
   "icon": "BarChart3",
-  "version": "0.3.6",
+  "version": "0.4.0",
   "tab": {"path": "/consommation", "position": "after:pilotage"},
   "entry": "dist/index.js",
   "css": "dist/style.css",

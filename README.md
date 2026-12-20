@@ -1,4 +1,4 @@
-# hermes-metrics 0.3.6
+# hermes-metrics 0.4.0
 
 Plugin Hermes « Consommation » : un onglet (dashboard web + app desktop) et la commande `/usage-dashboard`. Il agrège l'usage des tokens de Hermes et suit les KPIs qui guident l'amélioration continue.
 
@@ -10,11 +10,28 @@ L'onglet rassemble les tokens par modèle, les travaux et leur niveau et les ind
 
 ### Explorer l’activité
 
-L'en-tête affiche la version du plugin (« v0.3.6 »), lue dans le bundle chargé par la page : après un rechargement, c'est la preuve que la nouvelle version tourne. **Flux**, **Agents**, **Autonomie** et **Résultats** portent leurs vues propres. Les validations manuelles sont enregistrées depuis la 0.3.0 : règle et choix seulement, jamais la commande.
+L'en-tête affiche la version du plugin (« v0.4.0 »), lue dans le bundle chargé par la page : après un rechargement, c'est la preuve que la nouvelle version tourne. **Flux**, **Agents**, **Autonomie** et **Résultats** portent leurs vues propres. Les validations manuelles sont enregistrées depuis la 0.3.0 : règle et choix seulement, jamais la commande.
 
 Le bandeau présente aussi parallélisme, autonomie, temps bloqué et cartes livrées ; le sélecteur de **Modèles** permet de changer de métrique du graphique.
 
 Dans **Modèles**, glisser sur la courbe sélectionne une plage ; « Retour » et « Période entière » permettent de revenir en arrière. Cette plage filtre les graphiques et la liste de travail, sans modifier les chiffres clés. Le détail à l'heure ou par cinq minutes dépend des données enregistrées depuis l'installation. **Travail** montre le parallélisme, les unités et leur durée et coût estimé. **Objectifs** compare les indicateurs à la période précédente et aux seuils configurés dans Plugins › Consommation › Réglages ; une mesure absente est indiquée « non mesuré ».
+
+## Vues de consommation (0.4.0)
+
+Les analyses montrent les lectures et écritures de cache, le coût par million et son évolution, les projets, 53 semaines d'activité, le profil horaire et le coût complet des sessions avec leurs descendants. Les montants sont des équivalents API et les dates sont celles du début de session à Paris ; une valeur inconnue n'est pas une dépense nulle.
+
+## Pistes d'amélioration
+
+Les règles déterministes retiennent au plus cinq pistes classées par impact estimé :
+
+1. Tâches simples sur un modèle haut de gamme (Opus, Fable, Mythos, Astra) : économie estimée en valorisant son mélange de tokens au tarif du modèle moins cher de la même famille (Claude → claude-sonnet-5-5, GPT → gpt-6.1-terra) ; afficher dès 1 $ d'économie. La matrice vient du résumé déjà calculé.
+2. Écritures de cache : au moins 20 % du coût mesuré.
+3. Réutilisation de cache : moins de 90 % pour un modèle représentant au moins 5 % du coût.
+4. Projet dominant : au moins 30 % du coût.
+5. Coût par million : hausse d'au moins 20 % sur le dernier tiers contre les deux premiers tiers (période d'au moins 7 jours).
+6. Sous-agents : tâches où ils coûtent plus que la session propre, si leurs coûts totalisent au moins 10 % du coût.
+
+Ces pistes sont des signaux, pas des économies garanties : changer de modèle peut changer la qualité. Les tarifs inconnus et le résumé non encore chargé limitent leur couverture.
 
 ## Équivalent API (0.3.6)
 

@@ -6,6 +6,7 @@ const require=createRequire('/home/hermes/repos/havesomecode/node_modules/react/
 const React=require('react'), {renderToStaticMarkup}=require('react-dom/server');
 const fixture=JSON.parse(readFileSync(new URL('../fixtures/summary.sample.json',import.meta.url)));
 const activity=JSON.parse(readFileSync(new URL('../fixtures/activity.sample.json',import.meta.url)));
+const insights=JSON.parse(readFileSync(new URL('../fixtures/insights.sample.json',import.meta.url)));
 const source=readFileSync(new URL('../../dashboard/dist/index.js',import.meta.url),'utf8');
 let Page;
 const location={search:'',href:'http://localhost/consommation',hash:'',pathname:'/consommation'};
@@ -20,7 +21,7 @@ for(const tab of ['flux','agents','autonomie','objectifs','resultats','consommat
   if(name==='empty'){assert.match(html,/non mesuré/);for(const label of ['Demandes sans intervention','Bloqué sans autre travail'])assert.match(html,new RegExp(label+'<\\/span><strong>non mesuré<\\/strong>'));}
   assert.match(html,new RegExp('id="hm-panel-'+tab+'"'));
   if(tab==='travail' && name==='full')assert.match(html,/Livrer le plugin/);
-  if(tab==='consommation' && name==='full')assert.match(html,/de la dépense/);
+  if(tab==='consommation' && name==='full'){assert.match(html,/de la dépense/); for(const title of ['Pistes d’amélioration','Cache par modèle','Coût par million de tokens','Projets','Calendrier','Profil horaire','Coût d’une tâche complète']) assert.ok(html.includes(title),title);}
   console.log('PASS',tab,name);
 }
 for(const tab of ['flux','agents','autonomie','objectifs','resultats','consommation','travail']){
@@ -68,4 +69,7 @@ location.search='?tab=autonomie';
 const partialHtml=renderToStaticMarkup(React.createElement(Page,{initialData:partial,initialActivity:tiny}));
 assert.match(partialHtml,/mesuré depuis le/);
 assert.match(partialHtml,/Demandes sans intervention<\/span><strong>0 %<\/strong>/);
+location.search='?tab=consommation';
+const insightHtml=renderToStaticMarkup(React.createElement(Page,{initialData:fixture,initialActivity:activity,initialInsights:insights}));
+for(const text of ['Écritures de cache : 25 %','drive','Construire une vue','50 %','8 $']) assert.ok(insightHtml.includes(text),text);
 console.log('PASS activity metrics and charts');

@@ -68,6 +68,19 @@ Règles :
 - `errors` liste en français les sources illisibles (ex. « KPIs Pilotage indisponibles »). Si la table de tarifs Hermes (`agent/usage_pricing.py`, tarifs publics des fournisseurs) ne se charge pas, `errors` contient « Tarifs Hermes indisponibles : équivalent API non calculé » et ce résumé ne remplace pas un résumé chiffré déjà en cache.
 - `warming: true` : le cache se remplit, les chiffres sont partiels ; l'interface le dit et recharge après 5 s.
 
+## `GET insights?days=1|7|30|90`
+
+Lecture seule, 7 jours par défaut ; toute autre valeur répond HTTP 422 `days must be 1, 7, 30 or 90`. Dates epoch en secondes, jours et heures à Paris, coûts en dollars d'équivalent API. Réponse :
+
+- `period` (`days`, `start`, `end`), `generated_at`, `warming`, `errors`.
+- `models` : `model`, `provider`, `billing`, `tokens` (`input`, `output`, `cache_read`, `cache_write`, `total`), `api_cost_usd`, `cost_cache_write_usd`, `cost_cache_read_usd`, `cache_reuse`, `cache_write_share`, `cost_per_million` et `daily` (`[epoch, tokens, coût]`, horaire pour 1 jour).
+- `projects` : `project`, `tokens`, `api_cost_usd`, `sessions`, `share` ; 15 premiers et éventuellement « Autres ».
+- `calendar` : 371 jours `[epoch, tokens, coût]`, `calendar_start` ; `hours` : 24 lignes `[heure, tokens, coût]` et `hours_note`. La date et l'heure sont celles du début de session.
+- `tasks` : jusqu'à 20 racines avec `session_id`, `title`, `profile`, `source`, `model`, `started_at`, `own_cost_usd`, `subagents_cost_usd`, `subagents`, `total_cost_usd`, `tokens`, `board`, `task_id`.
+- `pistes` : jusqu'à cinq objets `id`, `text`, `value`, `unit`, `link` (`tab`, `anchor`). Les seuils figurent au README.
+
+Un coût inconnu est `null`. Les calculs en arrière-plan sont gardés en mémoire 180 s ; le calendrier est recalculé au plus toutes les 10 minutes. Une réponse complète en cache n'est pas remplacée par une réponse avec erreurs. `warming` demande une nouvelle lecture après 5 secondes. Les pistes de niveau utilisent le résumé déjà en cache.
+
 ## `GET activity?days=1|7|30|90`
 
 Lecture seule. `days` vaut 7 par défaut ; toute autre valeur entière donne HTTP 422 (`days must be 1, 7, 30 or 90`). Les dates sont en secondes epoch, les durées en secondes et les coûts en dollars US estimés.

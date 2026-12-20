@@ -18,6 +18,7 @@ for _name, _module in list(sys.modules.items()):
 sys.path.insert(0, str(_dashboard))
 import hm_summary as aggregation
 import hm_activity as activity
+import hm_insights as insights
 
 router = APIRouter()
 
@@ -36,6 +37,13 @@ def get_activity(days: str = '7'):
     # No Content-Encoding here: Hermes' plugin host decodes the body but keeps that header.
     body = json.dumps(activity.get_cached(int(days)), ensure_ascii=False, separators=(',', ':')).encode()
     return Response(body, media_type='application/json')
+
+
+@router.get('/insights')
+def get_insights(days: str = '7'):
+    if days not in ('1', '7', '30', '90'):
+        raise HTTPException(status_code=422, detail='days must be 1, 7, 30 or 90')
+    return insights.get_cached(int(days))
 
 
 @router.get('/health')
