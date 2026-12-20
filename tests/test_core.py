@@ -1,6 +1,6 @@
 import sqlite3
 
-from dashboard.metrics_core import complexity, classify_message, extract_turns, price_usage, link_kanban_session
+from dashboard.hm_core import complexity, classify_message, extract_turns, price_usage, link_kanban_session
 
 
 def test_kanban_link_requires_profile_title_workspace_and_run_window():

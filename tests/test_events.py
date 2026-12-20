@@ -1,7 +1,7 @@
 import sqlite3
 import time
 
-from dashboard.events import EventRecorder
+from dashboard.hm_events import EventRecorder
 
 
 def test_observer_records_calls_and_human_wait_without_prompt(tmp_path):

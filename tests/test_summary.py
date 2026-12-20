@@ -2,7 +2,7 @@ import sqlite3
 import time
 from pathlib import Path
 
-from dashboard import summary
+from dashboard import hm_summary as summary
 
 
 def schema(path, names):

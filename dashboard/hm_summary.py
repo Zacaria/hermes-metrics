@@ -12,9 +12,9 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 try:
-    from .metrics_core import complexity, extract_turns, link_kanban_session, price_usage
+    from .hm_core import complexity, extract_turns, link_kanban_session, price_usage
 except ImportError:
-    from metrics_core import complexity, extract_turns, link_kanban_session, price_usage
+    from hm_core import complexity, extract_turns, link_kanban_session, price_usage
 
 LOCK = threading.Lock()
 WORKING = set()

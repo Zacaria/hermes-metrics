@@ -3,9 +3,9 @@ import os
 from pathlib import Path
 
 try:
-    from .dashboard.events import EventRecorder
+    from .dashboard.hm_events import EventRecorder
 except ImportError:
-    from dashboard.events import EventRecorder
+    from dashboard.hm_events import EventRecorder
 
 
 def register(ctx):
