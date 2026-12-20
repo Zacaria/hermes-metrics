@@ -1,4 +1,4 @@
-# hermes-metrics 0.3.3
+# hermes-metrics 0.3.4
 
 Plugin Hermes « Consommation » : un onglet (dashboard web + app desktop) et la commande `/usage-dashboard`. Il agrège l'usage des tokens de Hermes et suit les KPIs qui guident l'amélioration continue.
 
@@ -10,11 +10,15 @@ L'onglet rassemble les tokens par modèle, les travaux et leur niveau, les atten
 
 ### Explorer l’activité
 
-L'en-tête affiche la version du plugin (« v0.3.3 »), lue dans le bundle chargé par la page : après un rechargement, c'est la preuve que la nouvelle version tourne. **Flux**, **Agents**, **Autonomie** et **Résultats** portent leurs vues propres. Les validations manuelles sont enregistrées depuis la 0.3.0 : règle et choix seulement, jamais la commande.
+L'en-tête affiche la version du plugin (« v0.3.4 »), lue dans le bundle chargé par la page : après un rechargement, c'est la preuve que la nouvelle version tourne. **Flux**, **Agents**, **Autonomie** et **Résultats** portent leurs vues propres. Les validations manuelles sont enregistrées depuis la 0.3.0 : règle et choix seulement, jamais la commande.
 
 Le bandeau présente aussi parallélisme, autonomie, temps bloqué et cartes livrées ; le sélecteur de **Modèles** permet de changer de métrique du graphique.
 
 Dans **Modèles**, glisser sur la courbe sélectionne une plage ; « Retour » et « Période entière » permettent de revenir en arrière. Cette plage filtre les graphiques et la liste de travail, sans modifier les chiffres clés. Le détail à l'heure ou par cinq minutes dépend des données enregistrées depuis l'installation. **Travail** montre le parallélisme, les unités et leur durée et coût estimé. **Objectifs** compare les indicateurs à la période précédente et aux seuils configurés dans Plugins › Consommation › Réglages ; une mesure absente est indiquée « non mesuré ».
+
+## Lisibilité (0.3.4)
+
+*Choix de l’agent* : une icône dollar distingue Consommation dans la navigation. Les infobulles présentent les détails ligne par ligne sans sortir de l’écran ; les bandes de survol sont alignées sur les colonnes.
 
 ## Lisibilité des graphiques (0.3.3)
 

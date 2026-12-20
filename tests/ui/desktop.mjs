@@ -19,6 +19,8 @@ assert.equal(head.length, 1, 'the plugin style must be inserted in document.head
 assert.equal(head[0].tag, 'style');
 assert.match(head[0].textContent, /\.hm-root/);
 assert.match(head[0].textContent, /\.hm-tabs/);
+assert.match(head[0].textContent, /\.codicon-hm-dollar/);
+assert.equal(registered.find(r => r.data.codicon)?.data.codicon, 'hm-dollar');
 assert.match(source, /Évolution dans le temps/);
 assert.match(source, /Réinitialiser le zoom/);
 assert.match(source, /Métrique du graphique/);

@@ -18,7 +18,7 @@ FOOTER = """export default {id:'hermes-metrics',name:'Consommation',register(ctx
   style.textContent=CSS;
   document.head.appendChild(style);
   ctx.onDispose(()=>style.remove());
-  ctx.registerMany([{id:'page',area:ROUTES_AREA,title:'Consommation',data:{path:'/consommation'},render:()=>h(Page)}, {id:'nav',area:SIDEBAR_NAV_AREA,order:41,data:{codicon:'graph',label:'Consommation',path:'/consommation'}}]);
+  ctx.registerMany([{id:'page',area:ROUTES_AREA,title:'Consommation',data:{path:'/consommation'},render:()=>h(Page)}, {id:'nav',area:SIDEBAR_NAV_AREA,order:41,data:{codicon:'hm-dollar',label:'Consommation',path:'/consommation'}}]);
 }};
 """
 
