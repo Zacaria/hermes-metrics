@@ -2,6 +2,7 @@
 import collections
 import datetime as dt
 import json
+import logging
 import os
 import sqlite3
 import statistics
@@ -20,6 +21,7 @@ LOCK = threading.Lock()
 WORKING = set()
 BUCKETS = ('input', 'output', 'cache_read', 'cache_write')
 PARIS = ZoneInfo('Europe/Paris')
+logger = logging.getLogger(__name__)
 
 
 def root_path():
@@ -86,6 +88,20 @@ def kpis(root, days, c):
     return data
 
 
+def read_base(path, previous, now, attempts=3):
+    # The gateway writes to these bases constantly; a long read can meet a busy WAL. Retry before giving up.
+    for attempt in range(attempts):
+        try:
+            with ro(path) as db:
+                rows = db.execute('SELECT * FROM sessions WHERE started_at >= ? AND started_at < ?', (previous, now)).fetchall()
+                usage = db.execute('SELECT u.*, s.started_at FROM session_model_usage u JOIN sessions s ON s.id=u.session_id WHERE s.started_at >= ? AND s.started_at < ?', (previous, now)).fetchall()
+                return rows, usage
+        except sqlite3.OperationalError:
+            if attempt == attempts - 1:
+                raise
+            time.sleep(1.5)
+
+
 def calculate(days, root=None):
     root = Path(root or root_path()); result = empty(days, root); result['warming'] = False
     now = result['period']['end']; start = result['period']['start']; previous = start-days*86400
@@ -96,27 +112,26 @@ def calculate(days, root=None):
     for path in states:
         profile = path.parent.name if path.parent.name != root.name else 'default'
         try:
-            with ro(path) as db:
-                rows = db.execute('SELECT * FROM sessions WHERE started_at >= ? AND started_at < ?', (previous, now)).fetchall()
-                for r in rows:
-                    s = dict(r); s['_path'] = path; s['profile'] = profile; sessions.append(s)
-                usage = db.execute('SELECT u.*, s.started_at FROM session_model_usage u JOIN sessions s ON s.id=u.session_id WHERE s.started_at >= ? AND s.started_at < ?', (previous, now)).fetchall()
-                for r0 in usage:
-                    r = dict(r0); idx = 0 if r['started_at'] >= start else 1
-                    counts = {k: int(r[k+'_tokens'] or 0) for k in BUCKETS}; total = sum(counts.values()); totals[idx].update(counts)
-                    pr = price_usage(r['model'], r['billing_provider'], r)
-                    cost = pr['api_equivalent_usd']; costs[idx].append(cost)
-                    su = session_usage[(str(path), r['session_id'])]; su['tokens'] += total
-                    if cost is not None: su['cost'] += cost; su['priced'] = True
-                    if idx: continue
-                    provider = r['billing_provider']; included = pr['billing'] == 'inclus' or r['cost_status'] == 'included'
-                    billing = 'inclus' if included else 'facture' if provider else 'inconnu'
-                    key = (r['model'], provider, billing)
-                    m = models.setdefault(key, {'model': r['model'], 'provider': provider, 'billing': billing, 'sessions_set': set(), 'calls': 0, 'tokens': collections.Counter(), 'costs': []})
-                    m['sessions_set'].add((str(path), r['session_id'])); m['calls'] += r['api_call_count'] or 0; m['tokens'].update(counts); m['costs'].append(cost)
-                    day = dt.datetime.fromtimestamp(r['started_at'], PARIS).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
-                    series[day][r['model']] += total
+            rows, usage = read_base(path, previous, now)
+            for r in rows:
+                s = dict(r); s['_path'] = path; s['profile'] = profile; sessions.append(s)
+            for r0 in usage:
+                r = dict(r0); idx = 0 if r['started_at'] >= start else 1
+                counts = {k: int(r[k+'_tokens'] or 0) for k in BUCKETS}; total = sum(counts.values()); totals[idx].update(counts)
+                pr = price_usage(r['model'], r['billing_provider'], r)
+                cost = pr['api_equivalent_usd']; costs[idx].append(cost)
+                su = session_usage[(str(path), r['session_id'])]; su['tokens'] += total
+                if cost is not None: su['cost'] += cost; su['priced'] = True
+                if idx: continue
+                provider = r['billing_provider']; included = pr['billing'] == 'inclus' or r['cost_status'] == 'included'
+                billing = 'inclus' if included else 'facture' if provider else 'inconnu'
+                key = (r['model'], provider, billing)
+                m = models.setdefault(key, {'model': r['model'], 'provider': provider, 'billing': billing, 'sessions_set': set(), 'calls': 0, 'tokens': collections.Counter(), 'costs': []})
+                m['sessions_set'].add((str(path), r['session_id'])); m['calls'] += r['api_call_count'] or 0; m['tokens'].update(counts); m['costs'].append(cost)
+                day = dt.datetime.fromtimestamp(r['started_at'], PARIS).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+                series[day][r['model']] += total
         except Exception:
+            logger.exception('hermes-metrics: cannot read %s', path)
             errors.append('Base de sessions illisible : ' + str(path))
     units = []
     def make_unit(kind, ident, s, started, outcome, board=None, task_id=None, title=None):
@@ -235,6 +250,9 @@ def get_cached(days):
                 def work():
                     try:
                         value=calculate(days,root)
+                        # A partial result (one base unreadable) never replaces a complete one; the next request retries.
+                        if cached and not cached.get('errors') and any(e.startswith('Base de sessions') for e in value['errors']):
+                            return
                         with cache(root) as c: c.execute('INSERT OR REPLACE INTO summaries VALUES(?,?,?)',(days,time.time(),json.dumps(value)))
                     except Exception:
                         pass
