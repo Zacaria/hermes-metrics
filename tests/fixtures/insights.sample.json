@@ -1,1 +1,161 @@
-{"warming":false,"errors":[],"models":[{"model":"claude-opus-5-5","tokens":{"cache_read":200,"cache_write":100},"cache_reuse":0.5,"cache_write_share":0.25,"cost_cache_write_usd":2,"cost_per_million":3,"daily":[[1766180000,1000000,3]]}],"projects":[{"project":"drive","api_cost_usd":8,"share":0.8,"tokens":1000,"sessions":2}],"calendar":[[1766180000,1000,8]],"hours":[[12,1000,8]],"hours_note":"selon l'heure de début de session","tasks":[{"title":"Construire une vue","profile":"builder","model":"claude-opus-5-5","own_cost_usd":3,"subagents_cost_usd":5,"subagents":1,"total_cost_usd":8}],"pistes":[{"id":"ecritures-cache","text":"Écritures de cache : 25 % du coût","value":2,"unit":"$","link":{"tab":"consommation","anchor":"hm-cache"}}]}
+{
+  "period": {
+    "days": 7,
+    "start": 1765585200,
+    "end": 1766190000
+  },
+  "generated_at": 1766190000,
+  "warming": false,
+  "errors": [],
+  "facts": {
+    "columns": [
+      "day",
+      "hour",
+      "model",
+      "project",
+      "input",
+      "output",
+      "cache_read",
+      "cache_write",
+      "cost",
+      "cost_cache_write",
+      "sessions"
+    ],
+    "models": [
+      "claude-opus-5-5",
+      "claude-sonnet-5-5",
+      "gpt-6.1-terra"
+    ],
+    "projects": [
+      "drive",
+      "atelier",
+      "Sans dossier"
+    ],
+    "rows": [
+      [
+        1765666800,
+        9,
+        0,
+        0,
+        100000,
+        10000,
+        300000,
+        20000,
+        2.1,
+        0.4,
+        1
+      ],
+      [
+        1765666800,
+        14,
+        1,
+        1,
+        80000,
+        15000,
+        60000,
+        10000,
+        0.8,
+        0.1,
+        2
+      ],
+      [
+        1765753200,
+        9,
+        2,
+        0,
+        40000,
+        5000,
+        10000,
+        0,
+        0.2,
+        0.0,
+        1
+      ],
+      [
+        1765926000,
+        18,
+        0,
+        1,
+        150000,
+        30000,
+        200000,
+        50000,
+        3.2,
+        0.8,
+        1
+      ],
+      [
+        1766012400,
+        14,
+        2,
+        2,
+        20000,
+        5000,
+        40000,
+        0,
+        0.15,
+        0.0,
+        1
+      ],
+      [
+        1766098800,
+        18,
+        1,
+        0,
+        50000,
+        12000,
+        100000,
+        5000,
+        0.6,
+        0.05,
+        1
+      ]
+    ]
+  },
+  "hours_note": "selon l'heure de début de session",
+  "tasks": [
+    {
+      "session_id": "synthetic-task",
+      "title": "Construire une vue",
+      "profile": "builder",
+      "source": "cli",
+      "model": "claude-opus-5-5",
+      "started_at": 1765987200,
+      "own_cost_usd": 1.2,
+      "subagents_cost_usd": 2.0,
+      "subagents": 1,
+      "total_cost_usd": 3.2,
+      "tokens": 430000,
+      "board": null,
+      "task_id": null
+    }
+  ],
+  "pistes": [
+    {
+      "id": "reutilisation-cache",
+      "text": "claude-opus-5-5 ne relit que 61 % de son contexte depuis le cache",
+      "value": 0.61,
+      "unit": "%",
+      "link": {
+        "tab": "consommation",
+        "anchor": "hm-modeles"
+      },
+      "filter": {
+        "model": "claude-opus-5-5"
+      }
+    },
+    {
+      "id": "projet-dominant",
+      "text": "atelier : projet dominant",
+      "value": 4.0,
+      "unit": "$",
+      "link": {
+        "tab": "consommation",
+        "anchor": "hm-projets"
+      },
+      "filter": {
+        "project": "atelier"
+      }
+    }
+  ]
+}

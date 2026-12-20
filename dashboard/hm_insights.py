@@ -16,7 +16,6 @@ except ImportError:
 LOCK = threading.Lock()
 WORKING = set()
 CACHE = {}
-CALENDAR = {}
 PROJECTS = {}
 BUCKETS = summary.BUCKETS
 
@@ -111,24 +110,39 @@ def add_cost(a, b):
     return (a or 0) + b if b is not None else a
 
 
+COLUMNS = ['day', 'hour', 'model', 'project', 'input', 'output', 'cache_read', 'cache_write', 'cost', 'cost_cache_write', 'sessions']
+
+
 def empty(days):
     now = time.time()
-    return {'period': {'days': days, 'start': now-days*86400, 'end': now}, 'generated_at': now, 'warming': True, 'errors': [], 'models': [], 'projects': [], 'calendar': [], 'calendar_start': None, 'hours': [], 'hours_note': "selon l'heure de début de session", 'tasks': [], 'pistes': []}
+    return {'period': {'days': days, 'start': now-days*86400, 'end': now}, 'generated_at': now, 'warming': True, 'errors': [], 'facts': {'columns': COLUMNS[:], 'models': [], 'projects': [], 'rows': []}, 'hours_note': "selon l'heure de début de session", 'tasks': [], 'pistes': []}
 
 
-def period_buckets(start, end, hourly=False):
-    current = dt.datetime.fromtimestamp(start, summary.PARIS)
-    current = current.replace(minute=0, second=0, microsecond=0) if hourly else current.replace(hour=0, minute=0, second=0, microsecond=0)
-    if hourly:
-        t = current.timestamp()
-        while t < end:
-            yield t
-            t += 3600
-    else:
-        day = current.date()
-        while dt.datetime.combine(day, dt.time(), summary.PARIS).timestamp() < end:
-            yield dt.datetime.combine(day, dt.time(), summary.PARIS).timestamp()
-            day += dt.timedelta(days=1)
+def aggregate(facts, start, end):
+    """Aggregate fact buckets intersecting [start, end), for piste calculations."""
+    models = {}; projects = {}
+    for day, hour, mi, pi, inp, out, read, write, cost, write_cost, sessions in facts['rows']:
+        bucket = dt.datetime.fromtimestamp(day, summary.PARIS).replace(hour=hour).timestamp()
+        if bucket >= end or bucket + 3600 <= start:
+            continue
+        name = facts['models'][mi]; project = facts['projects'][pi]
+        m = models.setdefault(name, {'model': name, 'tokens': dict.fromkeys(BUCKETS, 0), 'api_cost_usd': None, 'cost_cache_write_usd': None, '_daily': {}})
+        for k, v in zip(('input', 'output', 'cache_read', 'cache_write'), (inp, out, read, write)):
+            m['tokens'][k] += v
+        m['api_cost_usd'] = add_cost(m['api_cost_usd'], cost)
+        m['cost_cache_write_usd'] = add_cost(m['cost_cache_write_usd'], write_cost)
+        d = m['_daily'].setdefault(day, [0, None]); d[0] += inp + out + read + write; d[1] = add_cost(d[1], cost)
+        p = projects.setdefault(project, {'project': project, 'tokens': 0, 'api_cost_usd': None, 'sessions': 0})
+        p['tokens'] += inp + out + read + write; p['sessions'] += sessions; p['api_cost_usd'] = add_cost(p['api_cost_usd'], cost)
+    for m in models.values():
+        t = m['tokens']; t['total'] = sum(t.values()); denom = t['input'] + t['cache_write'] + t['cache_read']
+        m['cache_reuse'] = t['cache_read'] / denom if denom else None
+        m['daily'] = [[day, *values] for day, values in sorted(m['_daily'].items())]
+        m['_mix'] = {k + '_tokens': t[k] for k in BUCKETS}
+    total = sum(m['api_cost_usd'] or 0 for m in models.values())
+    ps = sorted(projects.values(), key=lambda p: -(p['api_cost_usd'] or 0))
+    for p in ps: p['share'] = p['api_cost_usd'] / total if total and p['api_cost_usd'] is not None else None
+    return list(models.values()), ps, total
 
 
 def calculate(days, root=None):
@@ -139,16 +153,11 @@ def calculate(days, root=None):
     cal_start = dt.datetime.combine(today-dt.timedelta(days=370), dt.time(), summary.PARIS).timestamp()
     paths = [root/'state.db'] + sorted((root/'profiles').glob('*/state.db'))
     paths = [p for p in paths if p.exists()]
-    key = str(root.resolve())
-    with LOCK:
-        cached_cal = CALENDAR.get(key)
-    need_cal = not cached_cal or now-cached_cal[0] > 600 or cached_cal[1] != cal_start
-    lower = min(start, cal_start) if need_cal else start
     sessions = {}; usage = []; errors = result['errors']
     core.PRICING_ERRORS.clear()
     for path in paths:
         try:
-            rows, uses = summary.read_base(path, lower, now)
+            rows, uses = summary.read_base(path, cal_start, now)
             for row in rows:
                 s = dict(row); s['_db'] = str(path); s['profile'] = s.get('profile_name') or (path.parent.name if path.parent != root else 'default')
                 sessions[(str(path), s['id'])] = s
@@ -156,72 +165,48 @@ def calculate(days, root=None):
                 u = dict(row); u['_db'] = str(path); usage.append(u)
         except Exception:
             errors.append('Base de sessions illisible : '+str(path))
-    calendar = {t: [0, None] for t in period_buckets(cal_start, now)} if need_cal else None
-    times = list(period_buckets(start, now, days == 1))
-    models = {}; session_cost = {}; hours = [[h, 0, None] for h in range(24)]
+    projects_found = hermes_projects(root); project_cache = {}
+    def project(k):
+        if k in project_cache: return project_cache[k]
+        seen=set(); cursor=k
+        while cursor in sessions and cursor not in seen:
+            seen.add(cursor); s=sessions[cursor]
+            path=s.get('cwd') or s.get('git_repo_root')
+            if path:
+                project_cache[k] = project_name(path, projects_found)
+                return project_cache[k]
+            cursor=(cursor[0],s.get('parent_session_id'))
+        project_cache[k] = 'Sans dossier'
+        return project_cache[k]
+    facts = result['facts']; model_index = {}; project_index = {}; buckets = {}; counted = set(); session_cost = {}; providers = {}
     for u in usage:
         stamp = u['started_at']; when = dt.datetime.fromtimestamp(stamp, summary.PARIS)
-        day = when.replace(hour=0,minute=0,second=0,microsecond=0).timestamp()
-        counts = {k: int(u.get(k+'_tokens') or 0) for k in BUCKETS}; tokens = sum(counts.values())
+        day = when.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
         model = summary.model_name(u.get('model')); provider = u.get('billing_provider')
-        priced = core.price_usage(model, provider, u); cost = priced['api_equivalent_usd']
-        if calendar is not None and day in calendar:
-            calendar[day][0] += tokens; calendar[day][1] = add_cost(calendar[day][1], cost)
-        if stamp < start:
-            continue
-        sessionkey = (u['_db'], u['session_id']); sc = session_cost.setdefault(sessionkey, [0, None]); sc[0] += tokens; sc[1] = add_cost(sc[1], cost)
-        hours[when.hour][1] += tokens; hours[when.hour][2] = add_cost(hours[when.hour][2], cost)
-        billing = 'inclus' if priced['billing']=='inclus' or u.get('cost_status')=='included' else ('facture' if provider else 'inconnu')
-        mk = model
-        m = models.setdefault(mk, {'model':model,'provider':provider,'billing':billing,'tokens':dict.fromkeys(BUCKETS,0),'api_cost_usd':None,'cost_cache_write_usd':None,'cost_cache_read_usd':None,'_daily':{},'_mix':dict.fromkeys((k+'_tokens' for k in BUCKETS),0)})
-        if m['provider'] != provider: m['provider'] = 'multiple'
-        if m['billing'] != billing: m['billing'] = 'mixte'
-        for k, v in counts.items(): m['tokens'][k] += v; m['_mix'][k+'_tokens'] += v
-        m['api_cost_usd'] = add_cost(m['api_cost_usd'],cost)
-        for part in ('cache_write','cache_read'):
-            component = {k+'_tokens': counts[k] if k==part else 0 for k in BUCKETS}
-            value = core.price_usage(model,provider,component)['api_equivalent_usd']
-            m['cost_'+part+'_usd'] = add_cost(m['cost_'+part+'_usd'],value)
-        bucket = when.replace(minute=0,second=0,microsecond=0).timestamp() if days==1 else day
-        d = m['_daily'].setdefault(bucket,[0,None]); d[0] += tokens; d[1] = add_cost(d[1],cost)
-    if core.PRICING_ERRORS:
-        errors.append(summary.PRICING_ERROR)
-    if need_cal:
-        result['calendar'] = [[t,*calendar[t]] for t in sorted(calendar)]
-        if not errors:
-            with LOCK: CALENDAR[key] = (time.time(),cal_start,result['calendar'])
-    else:
-        result['calendar'] = cached_cal[2]
-    result['calendar_start'] = cal_start
-    result['hours'] = hours
-    for m in models.values():
-        t=m['tokens']; t['total']=sum(t.values()); denom=t['input']+t['cache_write']+t['cache_read']
-        m['cache_reuse']=t['cache_read']/denom if denom else None
-        cost=m['api_cost_usd']; write=m['cost_cache_write_usd']
-        m['cache_write_share']=write/cost if cost and write is not None else None
-        m['cost_per_million']=cost/t['total']*1e6 if cost is not None and t['total'] else None
-        m['daily']=[[t,*m['_daily'].get(t,[0,None])] for t in times]
-    result['models'] = sorted(models.values(),key=lambda m: -(m['api_cost_usd'] or 0))
+        sk = (u['_db'], u['session_id']); name = project(sk)
+        if model not in model_index:
+            model_index[model] = len(facts['models']); facts['models'].append(model); providers[model] = provider
+        elif providers[model] != provider:
+            providers[model] = 'multiple'
+        if name not in project_index:
+            project_index[name] = len(facts['projects']); facts['projects'].append(name)
+        key = (day, when.hour, model_index[model], project_index[name])
+        row = buckets.setdefault(key, [day, when.hour, model_index[model], project_index[name], 0, 0, 0, 0, None, None, 0])
+        counts = {k: int(u.get(k+'_tokens') or 0) for k in BUCKETS}
+        for idx, k in enumerate(('input', 'output', 'cache_read', 'cache_write'), 4): row[idx] += counts[k]
+        cost = core.price_usage(model, provider, u)['api_equivalent_usd']
+        component = {k+'_tokens': counts[k] if k == 'cache_write' else 0 for k in BUCKETS}
+        write = core.price_usage(model, provider, component)['api_equivalent_usd']
+        row[8] = add_cost(row[8], cost); row[9] = add_cost(row[9], write)
+        if sk not in counted: row[10] += 1; counted.add(sk)
+        if stamp >= start:
+            sc = session_cost.setdefault(sk, [0, None]); sc[0] += sum(counts.values()); sc[1] = add_cost(sc[1], cost)
+    facts['rows'] = sorted(buckets.values(), key=lambda r: tuple(r[:4]))
+    for row in facts['rows']:
+        for idx in (8, 9):
+            if row[idx] is not None: row[idx] = round(row[idx], 4)
+    models, ps, total = aggregate(facts, start, now)
     current = {k:s for k,s in sessions.items() if s['started_at']>=start}
-    projects_found=hermes_projects(root)
-    def project(k):
-        seen=set()
-        while k in sessions and k not in seen:
-            seen.add(k); s=sessions[k]
-            path=s.get('cwd') or s.get('git_repo_root')
-            if path: return project_name(path, projects_found)
-            k=(k[0],s.get('parent_session_id'))
-        return 'Sans dossier'
-    projects={}
-    for k,s in current.items():
-        name=project(k); p=projects.setdefault(name,{'project':name,'tokens':0,'api_cost_usd':None,'sessions':0})
-        p['sessions']+=1; data=session_cost.get(k,[0,None]); p['tokens']+=data[0]; p['api_cost_usd']=add_cost(p['api_cost_usd'],data[1])
-    total=sum(m['api_cost_usd'] or 0 for m in result['models'])
-    ps=sorted(projects.values(),key=lambda p: -(p['api_cost_usd'] or 0))
-    if len(ps)>15:
-        rest=ps[15:]; ps=ps[:15]+[{'project':'Autres','tokens':sum(p['tokens'] for p in rest),'sessions':sum(p['sessions'] for p in rest),'api_cost_usd':sum(p['api_cost_usd'] for p in rest if p['api_cost_usd'] is not None) if any(p['api_cost_usd'] is not None for p in rest) else None}]
-    for p in ps: p['share']=p['api_cost_usd']/total if total and p['api_cost_usd'] is not None else None
-    result['projects']=ps
     groups=collections.defaultdict(list)
     for k,s in current.items():
         rootkey=k; seen=set()
@@ -238,21 +223,24 @@ def calculate(days, root=None):
     result['tasks'].sort(key=lambda t:-(t['total_cost_usd'] or 0))
     all_tasks=result['tasks']; result['tasks']=all_tasks[:20]
     piste=[]
-    def emit(id,text,value,unit,anchor,impact): piste.append((impact,{'id':id,'text':text,'value':value,'unit':unit,'link':{'tab':'consommation','anchor':'hm-'+anchor}}))
-    write=sum(m['cost_cache_write_usd'] or 0 for m in result['models'])
-    if total and write/total>=.2: emit('ecritures-cache',f'Écritures de cache : {fr_pct(write/total)} du coût ({fr_money(write)})',write,'$','cache',write)
-    for m in result['models']:
+    def emit(id,text,value,unit,anchor,impact,filter=None):
+        item={'id':id,'text':text,'value':value,'unit':unit,'link':{'tab':'consommation','anchor':'hm-'+anchor}}
+        if filter: item['filter']=filter
+        piste.append((impact,item))
+    write=sum(m['cost_cache_write_usd'] or 0 for m in models)
+    if total and write/total>=.2: emit('ecritures-cache',f'Écritures de cache : {fr_pct(write/total)} du coût ({fr_money(write)})',write,'$','modeles',write)
+    for m in models:
         cost=m['api_cost_usd']; reuse=m['cache_reuse']
         if total and cost is not None and cost/total>=.05 and reuse is not None and reuse<.9:
-            emit('reutilisation-cache',f"{m['model']} ne relit que {fr_pct(reuse)} de son contexte depuis le cache",reuse,'%','cache',cost*(.9-reuse))
+            emit('reutilisation-cache',f"{m['model']} ne relit que {fr_pct(reuse)} de son contexte depuis le cache",reuse,'%','modeles',cost*(.9-reuse),{'model':m['model']})
         if days>=7:
             cut=start+(now-start)*2/3
             a=[x for x in m['daily'] if x[0]<cut and x[1] and x[2] is not None]; b=[x for x in m['daily'] if x[0]>=cut and x[1] and x[2] is not None]
             if a and b:
                 first=sum(x[2] for x in a)/sum(x[1] for x in a); last=sum(x[2] for x in b)/sum(x[1] for x in b)
-                if first and last/first>=1.2: emit('cout-par-million',f"{m['model']} : coût par million +{fr_pct(last/first-1)} sur le dernier tiers de la période",last/first-1,'%','cpm',(last-first)*sum(x[1] for x in b))
+                if first and last/first>=1.2: emit('cout-par-million',f"{m['model']} : coût par million +{fr_pct(last/first-1)} sur le dernier tiers de la période",last/first-1,'%','modeles',(last-first)*sum(x[1] for x in b),{'model':m['model']})
     if ps and ps[0]['share'] is not None and ps[0]['share']>=.3:
-        p=ps[0]; emit('projet-dominant',f"{p['project']} : {fr_pct(p['share'])} du coût ({fr_money(p['api_cost_usd'])})",p['api_cost_usd'],'$','projets',p['api_cost_usd'])
+        p=ps[0]; emit('projet-dominant',f"{p['project']} : {fr_pct(p['share'])} du coût ({fr_money(p['api_cost_usd'])})",p['api_cost_usd'],'$','projets',p['api_cost_usd'],{'project':p['project']})
     dominant=[t for t in all_tasks if t['subagents_cost_usd'] is not None and t['own_cost_usd'] is not None and t['subagents_cost_usd']>t['own_cost_usd']]
     sub=sum(t['subagents_cost_usd'] for t in dominant)
     if total and sub/total>=.1: emit('sous-agents',f'{len(dominant)} tâches coûtent surtout en sous-agents : {fr_money(sub)}',sub,'$','taches',sub)
@@ -263,17 +251,16 @@ def calculate(days, root=None):
             row=db.execute('SELECT data FROM summaries WHERE days=?',(days,)).fetchone()
         flags=json.loads(row[0])['levels']['flags'] if row else []
         for flag in flags:
-            matches=[m for m in result['models'] if m['model']==flag['model']]
+            matches=[m for m in models if m['model']==flag['model']]
             for m in matches:
-                cost=m['api_cost_usd']; simple=flag.get('api_cost_usd'); target=cheaper_model(m['model']); alt=core.price_usage(target,m['provider'],m['_mix'])['api_equivalent_usd']
+                cost=m['api_cost_usd']; simple=flag.get('api_cost_usd'); target=cheaper_model(m['model']); alt=core.price_usage(target,providers.get(m['model']),m['_mix'])['api_equivalent_usd']
                 if cost and simple is not None and alt is not None:
                     saving=simple*(1-alt/cost)
-                    if saving>=1: emit('simple-haut-de-gamme',f"{fr_int(flag['units'])} tâches simples sur {m['model']} : {fr_money(simple)}, environ {fr_money(simple-saving)} sur {target}",saving,'$','cpm',saving)
+                    if saving>=1: emit('simple-haut-de-gamme',f"{fr_int(flag['units'])} tâches simples sur {m['model']} : {fr_money(simple)}, environ {fr_money(simple-saving)} sur {target}",saving,'$','modeles',saving,{'model':m['model']})
     except Exception:
         pass
     if core.PRICING_ERRORS and summary.PRICING_ERROR not in errors: errors.append(summary.PRICING_ERROR)
     result['pistes']=[p for _,p in sorted(piste,key=lambda x:-x[0])[:5]]
-    for m in result['models']: m.pop('_daily'); m.pop('_mix')
     return result
 
 

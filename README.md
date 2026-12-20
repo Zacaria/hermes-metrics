@@ -26,9 +26,13 @@ Le bandeau présente aussi parallélisme, autonomie, temps bloqué et cartes liv
 
 Dans **Modèles**, tirer sur les colonnes sélectionne une plage ; « Retour » et « Période entière » permettent de revenir en arrière. Cette plage filtre les graphiques et la liste de travail, sans modifier les chiffres clés. Le détail à l'heure ou par cinq minutes dépend des données enregistrées depuis l'installation. **Travail** montre le parallélisme, les unités et leur durée et coût estimé. Dans « Durée et coût », chaque point est une unité : le survol (ou un tap sur mobile) affiche son titre, son modèle, sa durée et son coût ; les 10 plus coûteuses et les 10 plus longues sont cerclées et nommées dans la bulle. Au-delà de 2 000 unités, les points superposés (même cellule de 3 px) sont regroupés derrière le plus coûteux, dont la bulle liste les autres. **Objectifs** compare les indicateurs à la période précédente et aux seuils configurés dans Plugins › Consommation › Réglages ; une mesure absente est indiquée « non mesuré ».
 
-## Vues de consommation (0.4.0)
+## Vues de consommation (0.4.2)
 
-Les analyses montrent les lectures et écritures de cache, le coût par million et son évolution, les projets, 53 semaines d'activité, le profil horaire et le coût complet des sessions avec leurs descendants. Les montants sont des équivalents API et les dates sont celles du début de session à Paris ; une valeur inconnue n'est pas une dépense nulle.
+Les chiffres clés incluent la réutilisation du cache et le coût par million, comparés à la période précédente. Les pistes d'amélioration apparaissent sous les chiffres clés et conduisent au détail correspondant.
+
+La section « Modèles, projets et jours » réunit les lectures et écritures de cache, le coût par million et son évolution, les projets, 53 semaines d'activité et le profil horaire. Cliquer sur un modèle, un projet ou un jour recoupe les autres blocs : les modèles suivent le projet et le jour, les projets suivent le modèle et le jour, le calendrier suit le modèle et le projet, et le profil horaire suit les trois. Les filtres sont dans l'adresse et le bouton Retour les annule. Le survol, le tap ou le focus affichent les détails des graphiques et des lignes. Le coût complet des sessions et de leurs descendants reste dans Consommation. Les montants sont des équivalents API et les dates sont celles du début de session à Paris ; une valeur inconnue n'est pas une dépense nulle.
+
+La réutilisation est le rapport entre les lectures de cache et la somme des entrées, écritures et lectures de cache. La part des écritures est leur coût divisé par le coût total ; le coût par million est le coût total divisé par tous les tokens, multiplié par un million.
 
 ## Pistes d'amélioration
 
