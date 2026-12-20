@@ -81,4 +81,6 @@ const noCost=renderToStaticMarkup(React.createElement(Page,{initialData:fixture,
 assert.match(noCost,/Coût par million<\/span><strong>non mesuré<\/strong>/);
 const warming=structuredClone(insights);warming.warming=true;warming.pistes=[];
 assert.match(renderToStaticMarkup(React.createElement(Page,{initialData:fixture,initialInsights:warming})),/Calcul des pistes…/);
+const oldBackend=structuredClone(insights);delete oldBackend.facts;const oldHtml=renderToStaticMarkup(React.createElement(Page,{initialData:fixture,initialInsights:oldBackend}));
+assert.match(oldHtml,/id="hm-analyse"[^]*Cette partie s’affichera au prochain redémarrage de Hermes\./);assert.doesNotMatch(oldHtml,/Rien sur ce filtre/);
 console.log('PASS activity metrics and charts');
