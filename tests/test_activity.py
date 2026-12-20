@@ -62,6 +62,18 @@ def test_activity_contract(tmp_path, monkeypatch):
     assert hm_activity.calculate(7,tmp_path)['goals'] == {'parallelism':20,'autonomy':0,'relaunch_minutes':5,'correction':10}
 
 
+def test_previous_waits_available_for_blocked_comparison(tmp_path, monkeypatch):
+    monkeypatch.setenv('HERMES_METRICS_CACHE_DIR', str(tmp_path / 'cache'))
+    from dashboard import hm_activity
+    now = time.time()
+    events = tmp_path / 'plugin-data/hermes-metrics/events.db'; events.parent.mkdir(parents=True)
+    with sqlite3.connect(events) as db:
+        db.execute('CREATE TABLE calls(ts REAL, model TEXT, input_tokens INTEGER, output_tokens INTEGER, cache_read_tokens INTEGER, cache_write_tokens INTEGER)')
+        db.execute('CREATE TABLE waits(session_id TEXT,kind TEXT,requested_at REAL,resolved_at REAL,outcome TEXT)')
+        db.execute("INSERT INTO waits VALUES ('previous','approval',?,?, 'resolved')", (now-9*86400, now-9*86400+60))
+    assert any(w[0]=='previous' for w in hm_activity.calculate(7, tmp_path)['waits'])
+
+
 def test_activity_http_validation(tmp_path, monkeypatch):
     monkeypatch.setenv('HERMES_METRICS_ROOT', str(tmp_path))
     monkeypatch.setenv('HERMES_METRICS_CACHE_DIR', str(tmp_path/'cache'))

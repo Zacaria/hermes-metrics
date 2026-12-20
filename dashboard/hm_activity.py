@@ -71,7 +71,7 @@ def calculate(days, root=None):
     if events.exists():
         try:
             with summary.ro(events) as db:
-                result['waits'] = [[w['session_id'], w['kind'], round(w['requested_at']), round(w['resolved_at']) if w['resolved_at'] is not None else None, w['outcome']] for w in db.execute('SELECT session_id,kind,requested_at,resolved_at,outcome FROM waits WHERE requested_at<? AND (resolved_at IS NULL OR resolved_at>=?) ORDER BY requested_at', (now, start))]
+                result['waits'] = [[w['session_id'], w['kind'], round(w['requested_at']), round(w['resolved_at']) if w['resolved_at'] is not None else None, w['outcome']] for w in db.execute('SELECT session_id,kind,requested_at,resolved_at,outcome FROM waits WHERE requested_at<? AND (resolved_at IS NULL OR resolved_at>=?) ORDER BY requested_at', (now, previous))]
                 try:
                     since = db.execute('SELECT min(ts) FROM approvals').fetchone()[0]
                     rows = db.execute('SELECT pattern_key,description,choice,count(*) AS n,max(ts) AS last FROM approvals WHERE ts>=? AND ts<? GROUP BY pattern_key,description,choice', (start, now)).fetchall()

@@ -24,6 +24,24 @@ for(const tab of ['modeles','niveaux','travail','attente']) for(const [name,data
   if(tab==='attente' && name==='empty')assert.match(html,/commence à l&#x27;installation/);
   console.log('PASS',tab,name);
 }
+for(const tab of ['modeles','niveaux','travail','attente','flux','agents','autonomie','resultats','objectifs']){
+  location.search='?tab='+tab+'&periode=7';
+  const html=renderToStaticMarkup(React.createElement(Page,{initialData:fixture,initialActivity:activity}));
+  assert.equal((html.match(/Comment c’est calculé/g)||[]).length,1,tab);
+  for(const name of ['Parallélisme moyen','Demandes sans intervention','Bloqué sans autre travail','Cartes livrées'])assert.ok(html.includes(name),name);
+}
+const recent=structuredClone(fixture), now=new Date(), year=new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',year:'numeric'}).format(now);
+recent.waiting.open[0].requested_at=Date.UTC(Number(year),6,1,12)/1000;
+location.search='?tab=modeles';
+let html=renderToStaticMarkup(React.createElement(Page,{initialData:recent,initialActivity:activity}));
+assert.doesNotMatch(html.match(/depuis ([^<]+)/)[1],/\b\d{4}\b/);
+recent.waiting.open[0].requested_at=Date.UTC(Number(year)-1,6,1,12)/1000;
+html=renderToStaticMarkup(React.createElement(Page,{initialData:recent,initialActivity:activity}));
+assert.match(html.match(/depuis ([^<]+)/)[1],new RegExp(String(Number(year)-1)));
+const band=search=>{location.search=search;return renderToStaticMarkup(React.createElement(Page,{initialData:fixture,initialActivity:activity})).match(/<section class="hm-figures" aria-label="Chiffres clés">.*?<\/section>/)[0];};
+assert.equal(band('?tab=modeles'),band('?tab=modeles&de='+activity.period.start+'&a='+(activity.period.start+100)),'zoom must not change figures or deltas');
+location.search='?tab=modeles&metrique=parallele';
+assert.match(renderToStaticMarkup(React.createElement(Page,{initialData:fixture,initialActivity:activity})),/Sessions en parallèle/);
 location.search='?tab=travail&periode=7';
 const charts=renderToStaticMarkup(React.createElement(Page,{initialData:fixture,initialActivity:activity}));
 for(const label of ['Sessions en parallèle','Unités de travail','Unités lancées','Durée et coût']) assert.ok(charts.includes(label),label);
