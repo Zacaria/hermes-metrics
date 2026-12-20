@@ -91,8 +91,8 @@ done
 
 ## Décisions
 
-1. Le plugin mesure Hermes seul, pas les bases d'origine de la tour (Zacaria, 20/12/2026).
-2. Chaque unité de travail porte un niveau **simple / moyenne / complexe** (demande de Zacaria, 20/12/2026). Règle reprise de l'extension, 6 points : appels d'outils (15 et 60), durée active (5 et 20 min), appels au modèle (20 et 80) ; 0–1 = simple, 2–4 = moyenne, 5+ = complexe ; tokens exclus. Appliquée aux runs Kanban, aux sous-agents et aux tours de l'agent principal (une demande → la réponse). Seuils réglables dans les réglages du plugin. *Choix de l'agent : unités et réglage.*
+1. Le plugin mesure Hermes seul (Zacaria, 20/12/2026).
+2. Chaque unité de travail porte un niveau **simple / moyenne / complexe** (demande de Zacaria, 20/12/2026). Règle à 6 points : appels d'outils (15 et 60), durée active (5 et 20 min), appels au modèle (20 et 80) ; 0–1 = simple, 2–4 = moyenne, 5+ = complexe ; tokens exclus. Appliquée aux runs Kanban, aux sous-agents et aux tours de l'agent principal (une demande → la réponse). Seuils réglables dans les réglages du plugin. *Choix de l'agent : unités et réglage.*
 3. Le niveau est croisé avec le modèle, les tokens, le coût estimé et l'échec, pour répondre à « quel modèle sur quel niveau, à quel coût » (ex. un modèle haut de gamme sur des tâches simples). *Choix de l'agent.*
 4. Les KPIs déjà calculés par Pilotage (« Tickets livrés sans toi » dans `GET /metrics`, tokens par carte livrée dans `scripts/kpi_tokens_per_card.py`, repris de Pilotage) sont réutilisés, pas recalculés.
 5. Historique depuis `~/.hermes/state.db` (lecture seule, requêtes indexées, cache) ; zoom à l'heure ou 5 min, approbations et `clarify` enregistrés à partir de l'installation par hooks (`post_api_request`, `post_approval_response`, `on_human_input_resolved`) dans la base SQLite du plugin.
