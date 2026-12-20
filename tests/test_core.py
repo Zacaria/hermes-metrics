@@ -43,6 +43,20 @@ def test_subscription_cost_is_recomputed_at_api_rate():
 
 
 
+def test_missing_price_table_leaves_cost_unmeasured(monkeypatch):
+    import builtins
+    from dashboard import hm_core
+    real_import = builtins.__import__
+    def no_pricing(name, *args, **kwargs):
+        if name == 'agent.usage_pricing':
+            raise ImportError(name)
+        return real_import(name, *args, **kwargs)
+    monkeypatch.setattr(hm_core, '_PRICES', {})
+    monkeypatch.setattr(builtins, '__import__', no_pricing)
+    result = price_usage('claude-opus-5-5', 'anthropic', {'input_tokens': 10, 'output_tokens': 0, 'cache_read_tokens': 0, 'cache_write_tokens': 0})
+    assert result['api_equivalent_usd'] is None
+
+
 def test_complexity_boundaries_and_threshold_overrides():
     assert complexity(14, 4.99, 19) == 'simple'
     assert complexity(15, 5, 20) == 'moyenne'

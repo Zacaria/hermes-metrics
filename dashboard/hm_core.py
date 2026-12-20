@@ -71,8 +71,12 @@ def _pricing_entry(model, provider):
     # One lookup per (model, provider) per process: the Hermes table reads config and models.dev each call.
     key = (model, provider)
     if key not in _PRICES:
-        from agent.usage_pricing import get_pricing_entry
-        _PRICES[key] = get_pricing_entry(model, provider=provider)
+        # A missing price table leaves the cost « non mesuré »; it must not drop the tokens of the whole base.
+        try:
+            from agent.usage_pricing import get_pricing_entry
+            _PRICES[key] = get_pricing_entry(model, provider=provider)
+        except Exception:
+            return None
     return _PRICES[key]
 
 
