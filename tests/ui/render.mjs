@@ -12,19 +12,18 @@ const location={search:'',href:'http://localhost/consommation',hash:'',pathname:
 const window={__HERMES_PLUGIN_SDK__:{React,hooks:React,fetchJSON:async()=>fixture},__HERMES_PLUGINS__:{register:(id,p)=>{assert.equal(id,'hermes-metrics');Page=p;}}};
 vm.runInNewContext(source,{window,location,URL,URLSearchParams,Intl,Math,Number,console});
 const empty=structuredClone(fixture);empty.models=[];empty.units=[];empty.series.points=[];empty.levels={matrix:[],flags:[]};empty.overview.tokens.value=null;empty.overview.tokens.cache_read=null;empty.overview.api_cost_usd.value=null;empty.overview.units.value=null;empty.overview.sans_toi.pct=null;empty.overview.tokens_per_card.value=null;empty.waiting.open=[];empty.waiting.blocked_cards=0;empty.waiting.recorded_since=null;empty.waiting.median_response_s=null;
-for(const tab of ['flux','agents','autonomie','objectifs','resultats','consommation','travail','attente']) for(const [name,data] of [['full',fixture],['empty',empty]]) {
+for(const tab of ['flux','agents','autonomie','objectifs','resultats','consommation','travail']) for(const [name,data] of [['full',fixture],['empty',empty]]) {
   location.search='?tab='+tab+'&periode=7';
   const html=renderToStaticMarkup(React.createElement(Page,{initialData:data}));
   assert.match(html,/Consommation/);assert.match(html,/Équivalent tarif API/);
-  assert.equal(html.includes('En attente de toi'),name==='full');
+  assert.equal(html.includes('En attente de toi'),false);
   if(name==='empty'){assert.match(html,/non mesuré/);for(const label of ['Demandes sans intervention','Bloqué sans autre travail'])assert.match(html,new RegExp(label+'<\\/span><strong>non mesuré<\\/strong>'));}
   assert.match(html,new RegExp('id="hm-panel-'+tab+'"'));
   if(tab==='travail' && name==='full')assert.match(html,/Livrer le plugin/);
   if(tab==='consommation' && name==='full')assert.match(html,/de la dépense/);
-  if(tab==='attente' && name==='empty')assert.match(html,/commence à l&#x27;installation/);
   console.log('PASS',tab,name);
 }
-for(const tab of ['flux','agents','autonomie','objectifs','resultats','consommation','travail','attente']){
+for(const tab of ['flux','agents','autonomie','objectifs','resultats','consommation','travail']){
   location.search='?tab='+tab+'&periode=7';
   const html=renderToStaticMarkup(React.createElement(Page,{initialData:fixture,initialActivity:activity}));
   assert.equal((html.match(/Comment c’est calculé/g)||[]).length,1,tab);

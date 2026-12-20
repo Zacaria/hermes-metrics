@@ -1,4 +1,4 @@
-# hermes-metrics 0.3.4
+# hermes-metrics 0.3.5
 
 Plugin Hermes « Consommation » : un onglet (dashboard web + app desktop) et la commande `/usage-dashboard`. Il agrège l'usage des tokens de Hermes et suit les KPIs qui guident l'amélioration continue.
 
@@ -6,11 +6,11 @@ Port de l'extension d'origine « Consommation » (archive `token-usage-dashboard
 
 ## Ce que mesure l'onglet
 
-L'onglet rassemble les tokens par modèle, les travaux et leur niveau, les attentes humaines et les indicateurs existants de Pilotage.
+L'onglet rassemble les tokens par modèle, les travaux et leur niveau et les indicateurs existants de Pilotage. Les demandes et cartes en attente de toi ne sont pas listées ici : elles relèvent de Pilotage (0.3.5).
 
 ### Explorer l’activité
 
-L'en-tête affiche la version du plugin (« v0.3.4 »), lue dans le bundle chargé par la page : après un rechargement, c'est la preuve que la nouvelle version tourne. **Flux**, **Agents**, **Autonomie** et **Résultats** portent leurs vues propres. Les validations manuelles sont enregistrées depuis la 0.3.0 : règle et choix seulement, jamais la commande.
+L'en-tête affiche la version du plugin (« v0.3.5 »), lue dans le bundle chargé par la page : après un rechargement, c'est la preuve que la nouvelle version tourne. **Flux**, **Agents**, **Autonomie** et **Résultats** portent leurs vues propres. Les validations manuelles sont enregistrées depuis la 0.3.0 : règle et choix seulement, jamais la commande.
 
 Le bandeau présente aussi parallélisme, autonomie, temps bloqué et cartes livrées ; le sélecteur de **Modèles** permet de changer de métrique du graphique.
 
