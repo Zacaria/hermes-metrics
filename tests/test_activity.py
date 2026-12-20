@@ -75,8 +75,7 @@ def test_activity_http_validation(tmp_path, monkeypatch):
         assert response.status_code == 422 and response.json()['detail'] == 'days must be 1, 7, 30 or 90'
         response = client.get('/activity?days=7')
         assert response.status_code == 200 and response.json()['warming'] is True
-        assert response.headers['content-encoding'] == 'gzip'
-        response = client.get('/activity?days=7', headers={'Accept-Encoding': 'identity'})
+        # Hermes' plugin host decodes bodies but keeps Content-Encoding: the plugin must never set it.
         assert 'content-encoding' not in response.headers and response.json()['goals']['parallelism'] == 1.5
 
 
