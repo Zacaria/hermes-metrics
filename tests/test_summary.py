@@ -1,0 +1,57 @@
+import sqlite3
+import time
+from pathlib import Path
+
+from dashboard import summary
+
+
+def schema(path, names):
+    with sqlite3.connect(Path(path).resolve().as_uri() + '?mode=ro', uri=True) as db:
+        return [db.execute('select sql from sqlite_master where name=?', (name,)).fetchone()[0] for name in names]
+
+
+def test_aggregation_real_schema_and_turn_cache(tmp_path, monkeypatch):
+    monkeypatch.setenv('HERMES_METRICS_CACHE_DIR', str(tmp_path / 'cache'))
+    state = tmp_path / 'profiles/builder/state.db'; state.parent.mkdir(parents=True)
+    board = tmp_path / 'kanban/boards/test/kanban.db'; board.parent.mkdir(parents=True)
+    state_schema = schema('/home/hermes/.hermes/profiles/builder/state.db', ['sessions', 'messages', 'session_model_usage'])
+    board_schema = schema('/home/hermes/.hermes/kanban/boards/self-improvement/kanban.db', ['tasks', 'task_runs'])
+    now = time.time()
+    with sqlite3.connect(state) as db:
+        for sql in state_schema: db.execute(sql)
+        db.execute("INSERT INTO sessions(id,source,started_at,ended_at,last_activity_at,model,title,cwd,tool_call_count,api_call_count) VALUES ('s','kanban',?,?,?,'claude-opus-5-5[1m]','Fix','/work',4,3)", (now-90,now-30,now-30))
+        db.execute("INSERT INTO sessions(id,source,started_at,ended_at,last_activity_at,model) VALUES ('m','cli',?,?,?,'claude-opus-5-5[1m]')", (now-80,now-10,now-10))
+        db.execute("INSERT INTO session_model_usage(session_id,model,billing_provider,cost_status,input_tokens,estimated_cost_usd) VALUES ('s','claude-opus-5-5[1m]','claude-subscription-directsdk-experimental','included',1000000,999999)")
+        db.executemany('INSERT INTO messages(session_id,role,content,timestamp) VALUES (?,?,?,?)', [('m','user','build',now-75),('m','assistant','done',now-70),('m','user','non, wrong',now-60),('m','assistant','fixed',now-50)])
+    with sqlite3.connect(board) as db:
+        for sql in board_schema: db.execute(sql)
+        db.execute("INSERT INTO tasks(id,title,status,created_at,workspace_path) VALUES ('t','Fix','blocked',?,'/work')", (int(now-120),))
+        db.execute("INSERT INTO task_runs(task_id,profile,status,started_at,ended_at,outcome) VALUES ('t','builder','blocked',?,?,'blocked')", (int(now-100),int(now-20)))
+        db.execute("INSERT INTO task_runs(task_id,profile,status,started_at,ended_at,outcome) VALUES ('t','builder','rate_limited',?,?,'rate_limited')", (int(now-110),int(now-105)))
+        db.execute("INSERT INTO task_runs(task_id,profile,status,started_at,ended_at,outcome) VALUES ('t','builder','crashed',?,?,'crashed')", (int(now-118),int(now-112)))
+    a = summary.calculate(7, tmp_path)
+    kanban = [u for u in a['units'] if u['kind']=='kanban']
+    assert len(kanban) == 2, 'a quota-wall run is not a unit of work'
+    assert sorted(u['outcome'] for u in kanban) == ['echec', 'ok']
+    assert a['models'][0]['billing'] == 'inclus'
+    assert 0 < a['models'][0]['api_cost_usd'] < 999999
+    run = next(u for u in kanban if u['outcome']=='ok')
+    assert run['session_id']=='s' and run['outcome']=='ok'
+    assert any(u['kind']=='main' and u['outcome']=='echec' for u in a['units'])
+    assert a['waiting']['blocked_cards']==1
+    assert a['waiting']['median_response_s'] is None
+    monkeypatch.setattr(summary, 'extract_turns', lambda *args: (_ for _ in ()).throw(AssertionError('cache miss')))
+    b = summary.calculate(7, tmp_path)
+    assert not any('Messages' in err for err in b['errors'])
+    assert any(u['kind']=='main' for u in b['units'])
+
+
+def test_readonly_connection_rejects_writes(tmp_path):
+    path = tmp_path/'state.db'
+    with sqlite3.connect(path) as db: db.execute('create table t(x)')
+    with summary.ro(path) as db:
+        try:
+            db.execute('insert into t values(1)')
+            assert False, 'write unexpectedly succeeded'
+        except sqlite3.OperationalError as exc:
+            assert 'readonly' in str(exc).lower()

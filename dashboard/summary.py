@@ -1,0 +1,247 @@
+"""Read-only aggregation. Usage is assigned to the period of session start, not last activity."""
+import collections
+import datetime as dt
+import json
+import os
+import sqlite3
+import statistics
+import subprocess
+import threading
+import time
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+try:
+    from .metrics_core import complexity, extract_turns, link_kanban_session, price_usage
+except ImportError:
+    from metrics_core import complexity, extract_turns, link_kanban_session, price_usage
+
+LOCK = threading.Lock()
+WORKING = set()
+BUCKETS = ('input', 'output', 'cache_read', 'cache_write')
+PARIS = ZoneInfo('Europe/Paris')
+
+
+def root_path():
+    return Path(os.getenv('HERMES_METRICS_ROOT') or Path.home() / '.hermes')
+
+
+def cache_path(root):
+    return Path(os.getenv('HERMES_METRICS_CACHE_DIR') or root / 'plugin-data/hermes-metrics') / 'cache.db'
+
+
+def ro(path):
+    c = sqlite3.connect(Path(path).resolve().as_uri() + '?mode=ro', uri=True, timeout=5)
+    c.row_factory = sqlite3.Row
+    return c
+
+
+def cache(root):
+    p = cache_path(root)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    c = sqlite3.connect(p, timeout=5)
+    c.executescript('CREATE TABLE IF NOT EXISTS turns (path TEXT, session_id TEXT, activity REAL, data TEXT, PRIMARY KEY(path,session_id)); CREATE TABLE IF NOT EXISTS summaries (days INTEGER PRIMARY KEY, ts REAL, data TEXT); CREATE TABLE IF NOT EXISTS kpis (days INTEGER PRIMARY KEY, ts REAL, data TEXT);')
+    return c
+
+
+def thresholds(root):
+    defaults = {'tools_medium': 15, 'tools_high': 60, 'minutes_medium': 5, 'minutes_high': 20, 'calls_medium': 20, 'calls_high': 80}
+    try:
+        import yaml
+        cfg = yaml.safe_load((root / 'config.yaml').read_text()) or {}
+        values = cfg.get('plugins', {}).get('entries', {}).get('hermes-metrics', {}).get('settings', {})
+        for k in defaults:
+            if isinstance(values.get(k), int) and not isinstance(values[k], bool) and values[k] >= 0:
+                defaults[k] = values[k]
+    except Exception:
+        pass
+    return {k: [defaults[k + '_medium'], defaults[k + '_high']] for k in ('tools', 'minutes', 'calls')}
+
+
+def empty(days, root):
+    now = time.time()
+    return {'generated_at': now, 'warming': True, 'period': {'days': days, 'start': now-days*86400, 'end': now}, 'thresholds': thresholds(root),
+            'overview': {'tokens': {'value': None, 'previous': None, **{k: None for k in BUCKETS}}, 'api_cost_usd': {'value': None, 'previous': None, 'included_share': None}, 'units': {'value': None, 'previous': None}, 'sans_toi': {'pct': None, 'numerateur': None, 'denominateur': None}, 'tokens_per_card': {'value': None, 'cards': None}},
+            'series': {'bucket': 'day', 'models': [], 'points': [], 'note': 'Détail horaire disponible depuis l’installation du plugin.'}, 'models': [], 'levels': {'matrix': [], 'flags': []}, 'units': [], 'waiting': {'open': [], 'blocked_cards': None, 'median_response_s': None, 'resolved_count': None, 'recorded_since': None}, 'errors': []}
+
+
+def cached_turns(c, path, session, settings):
+    key = str(path.resolve()); activity = session['last_activity_at'] or session['started_at']
+    row = c.execute('SELECT activity,data FROM turns WHERE path=? AND session_id=?', (key, session['id'])).fetchone()
+    if row and row[0] == activity:
+        return json.loads(row[1])
+    turns = extract_turns(path, session['id'], settings)
+    c.execute('INSERT OR REPLACE INTO turns VALUES (?,?,?,?)', (key, session['id'], activity, json.dumps(turns)))
+    return turns
+
+
+def kpis(root, days, c):
+    row = c.execute('SELECT ts,data FROM kpis WHERE days=?', (days,)).fetchone()
+    if row and time.time() - row[0] < 600:
+        return json.loads(row[1])
+    env = dict(os.environ); env.pop('HERMES_KANBAN_DB', None); env.pop('HERMES_KANBAN_BOARD', None)
+    p = subprocess.run([str(root/'hermes-agent/venv/bin/python'), '-I', str(root/'plugins/pilotage/scripts/kpi_tokens_per_card.py'), '--days', str(days)], capture_output=True, text=True, timeout=90, env=env, check=True)
+    data = json.loads(p.stdout)
+    c.execute('INSERT OR REPLACE INTO kpis VALUES(?,?,?)', (days, time.time(), json.dumps(data)))
+    return data
+
+
+def calculate(days, root=None):
+    root = Path(root or root_path()); result = empty(days, root); result['warming'] = False
+    now = result['period']['end']; start = result['period']['start']; previous = start-days*86400
+    th = result['thresholds']; settings = {f'{k}_{suffix}': th[k][i] for k in th for i, suffix in enumerate(('low', 'high'))}
+    c = cache(root); errors = result['errors']; states = [root/'state.db'] + sorted((root/'profiles').glob('*/state.db'))
+    states = [p for p in states if p.exists()]; sessions = []; totals = [collections.Counter(), collections.Counter()]; costs = [[], []]; models = {}; series = collections.defaultdict(collections.Counter)
+    session_usage = collections.defaultdict(lambda: {'tokens': 0, 'cost': 0, 'priced': False})
+    for path in states:
+        profile = path.parent.name if path.parent.name != root.name else 'default'
+        try:
+            with ro(path) as db:
+                rows = db.execute('SELECT * FROM sessions WHERE started_at >= ? AND started_at < ?', (previous, now)).fetchall()
+                for r in rows:
+                    s = dict(r); s['_path'] = path; s['profile'] = profile; sessions.append(s)
+                usage = db.execute('SELECT u.*, s.started_at FROM session_model_usage u JOIN sessions s ON s.id=u.session_id WHERE s.started_at >= ? AND s.started_at < ?', (previous, now)).fetchall()
+                for r0 in usage:
+                    r = dict(r0); idx = 0 if r['started_at'] >= start else 1
+                    counts = {k: int(r[k+'_tokens'] or 0) for k in BUCKETS}; total = sum(counts.values()); totals[idx].update(counts)
+                    pr = price_usage(r['model'], r['billing_provider'], r)
+                    cost = pr['api_equivalent_usd']; costs[idx].append(cost)
+                    su = session_usage[(str(path), r['session_id'])]; su['tokens'] += total
+                    if cost is not None: su['cost'] += cost; su['priced'] = True
+                    if idx: continue
+                    provider = r['billing_provider']; included = pr['billing'] == 'inclus' or r['cost_status'] == 'included'
+                    billing = 'inclus' if included else 'facture' if provider else 'inconnu'
+                    key = (r['model'], provider, billing)
+                    m = models.setdefault(key, {'model': r['model'], 'provider': provider, 'billing': billing, 'sessions_set': set(), 'calls': 0, 'tokens': collections.Counter(), 'costs': []})
+                    m['sessions_set'].add((str(path), r['session_id'])); m['calls'] += r['api_call_count'] or 0; m['tokens'].update(counts); m['costs'].append(cost)
+                    day = dt.datetime.fromtimestamp(r['started_at'], PARIS).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+                    series[day][r['model']] += total
+        except Exception:
+            errors.append('Base de sessions illisible : ' + str(path))
+    units = []
+    def make_unit(kind, ident, s, started, outcome, board=None, task_id=None, title=None):
+        usage = session_usage.get((str(s['_path']), s['id'])) if s else None
+        tools = s.get('tool_call_count') if s else None; calls = s.get('api_call_count') if s else None
+        minutes = max(0, ((s.get('ended_at') or now)-s['started_at'])/60) if s else None
+        points = sum(int(v >= th[k][0])+int(v >= th[k][1]) for k,v in [('tools',tools),('calls',calls),('minutes',minutes)] if v is not None) if s else None
+        u = {'kind': kind, 'id': ident, 'session_id': s['id'] if s else None, 'profile': s['profile'] if s else None, 'title': title or (s.get('title') if s else None), 'model': s.get('model') if s else None, 'level': complexity(tools or 0, minutes or 0, calls or 0, settings) if s else None, 'points': points, 'tool_calls': tools, 'api_calls': calls, 'active_minutes': minutes, 'tokens': usage['tokens'] if usage else None, 'api_cost_usd': usage['cost'] if usage and usage['priced'] else None, 'outcome': outcome, 'started_at': started, 'board': board, 'task_id': task_id}
+        return u
+    for s in sessions:
+        source = s.get('source')
+        if source == 'subagent':
+            outcome = 'en_cours' if not s.get('ended_at') else ('ok' if s.get('end_reason') in ('agent_close','completed','success') else 'echec')
+            units.append(make_unit('subagent', 'session:'+s['id'], s, s['started_at'], outcome))
+        elif source not in ('kanban','subagent','cron'):
+            try:
+                turns = cached_turns(c, s['_path'], s, settings); count = sum(t['model_calls'] for t in turns)
+                base = make_unit('main', '', s, s['started_at'], 'ok')
+                for i,t in enumerate(turns):
+                    # No per-message token counters: distribute by the share of assistant messages.
+                    share = t['model_calls']/count if count else None
+                    u = dict(base, id='turn:'+s['id']+':'+str(i), started_at=t['started_at'], tool_calls=t['tool_calls'], api_calls=t['model_calls'], active_minutes=t['duration']/60, level=complexity(t['tool_calls'], t['duration']/60, t['model_calls'], settings), outcome='echec' if t['failed'] else ('en_cours' if t['failed'] is None and not s.get('ended_at') else 'ok'))
+                    u['points'] = sum(int(v>=th[k][0])+int(v>=th[k][1]) for k,v in [('tools',u['tool_calls']),('calls',u['api_calls']),('minutes',u['active_minutes'])])
+                    u['tokens'] = round(base['tokens']*share) if share is not None and base['tokens'] is not None else None
+                    u['api_cost_usd'] = base['api_cost_usd']*share if share is not None and base['api_cost_usd'] is not None else None
+                    units.append(u)
+            except Exception:
+                errors.append('Messages de session illisibles : '+s['id'])
+    blocked = 0; boards = [p for p in (root/'kanban/boards').glob('*/kanban.db') if not p.parent.name.startswith('_')]
+    by_profile = collections.defaultdict(list)
+    for s in sessions:
+        if s.get('source') == 'kanban': by_profile[s['profile']].append(s)
+    for path in boards:
+        try:
+            with ro(path) as db:
+                blocked += db.execute("SELECT count(*) FROM tasks WHERE status='blocked'").fetchone()[0]
+                runs = db.execute('SELECT r.*, t.title, t.workspace_path FROM task_runs r JOIN tasks t ON t.id=r.task_id WHERE r.started_at>=? AND r.started_at<?', (previous, now)).fetchall()
+                for r0 in runs:
+                    r = dict(r0); run = {**r, 'cwd': r['workspace_path']}
+                    # A quota wall or an operator reclaim is not work by the model: the card is requeued and runs again.
+                    if (r['outcome'] or r['status']) in ('rate_limited', 'reclaimed'): continue
+                    candidates = by_profile.get(r['profile'], [])
+                    match = link_kanban_session(run, candidates)
+                    out = r['outcome'] or r['status']; outcome = 'en_cours' if out == 'running' else 'ok' if out in ('completed','done','review_requested','blocked','scheduled','changes_requested') else 'echec'
+                    u = make_unit('kanban', f"run:{path.parent.name}:{r['id']}", match, r['started_at'], outcome, path.parent.name, r['task_id'], r['title']); u['profile'] = r['profile']; units.append(u)
+        except Exception:
+            errors.append('Base Kanban illisible : '+str(path))
+    current = [u for u in units if start <= u['started_at'] < now]; prior = [u for u in units if previous <= u['started_at'] < start]
+    overview = result['overview']; overview['units'] = {'value': len(current), 'previous': len(prior)}
+    overview['tokens'] = {'value': sum(totals[0].values()) if states else None, 'previous': sum(totals[1].values()) if states else None, **{k: totals[0][k] if states else None for k in BUCKETS}}
+    # Unpriced models are left out of the sum (and marked pricing_known=false), not allowed to blank the total.
+    cost_total = lambda v: sum(x for x in v if x is not None) if any(x is not None for x in v) else None
+    cost = cost_total(costs[0]); prevcost = cost_total(costs[1]); included_cost = 0
+    for m in models.values():
+        if m['billing'] == 'inclus': included_cost += sum(x for x in m['costs'] if x is not None)
+        t = dict(m['tokens']); t.update({k: t.get(k, 0) for k in BUCKETS}); t['total'] = sum(t[k] for k in BUCKETS)
+        result['models'].append({'model':m['model'],'provider':m['provider'],'billing':m['billing'],'sessions':len(m['sessions_set']),'calls':m['calls'],'tokens':t,'api_cost_usd':cost_total(m['costs']),'pricing_known':all(x is not None for x in m['costs'])})
+    result['models'].sort(key=lambda m:m['tokens']['total'], reverse=True)
+    overview['api_cost_usd'] = {'value': cost, 'previous': prevcost, 'included_share': included_cost/cost if cost else None}
+    result['series']['models'] = sorted({m['model'] for m in result['models']}); result['series']['points'] = [{'t':t,'by_model':dict(v)} for t,v in sorted(series.items())]
+    matrix = {}
+    for u in current:
+        if not u['level'] or not u['model']: continue
+        key=(u['level'],u['model']); x=matrix.setdefault(key, {'level':key[0],'model':key[1],'units':0,'tokens':0,'api_cost_usd':0,'failed':0,'priced':False,'tokens_known':True})
+        x['units']+=1; x['tokens']+=u['tokens'] or 0; x['tokens_known'] &= u['tokens'] is not None; x['failed'] += u['outcome']=='echec'
+        if u['api_cost_usd'] is not None: x['api_cost_usd']+=u['api_cost_usd']; x['priced']=True
+    for x in matrix.values():
+        x['failure_rate']=x.pop('failed')/x['units']; priced=x.pop('priced'); x['api_cost_usd']=x['api_cost_usd'] if priced else None
+        if not x.pop('tokens_known'): x['tokens'] = None
+        result['levels']['matrix'].append(x)
+        if x['level']=='simple' and any(v in x['model'].lower() for v in ('opus','fable','mythos','astra')):
+            result['levels']['flags'].append({k:x[k] for k in ('model','level','units','api_cost_usd')} | {'share_of_spend': x['api_cost_usd']/cost if cost and x['api_cost_usd'] is not None else None})
+    result['units'] = sorted(current, key=lambda x: ({'complexe':0,'moyenne':1,'simple':2}.get(x['level'],3), -(x['active_minutes'] or 0)))[:200]
+    result['waiting']['blocked_cards'] = blocked if boards else None
+    events = root/'plugin-data/hermes-metrics/events.db'
+    if events.exists():
+        try:
+            with ro(events) as db:
+                rows = [dict(x) for x in db.execute('SELECT * FROM waits').fetchall()]
+                resolved = [x['resolved_at']-x['requested_at'] for x in rows if x['resolved_at'] is not None and start <= x['resolved_at'] < now]
+                recorded = db.execute('SELECT min(ts) FROM calls').fetchone()[0]
+                timestamps = [x['requested_at'] for x in rows] + ([recorded] if recorded else [])
+                result['waiting'].update(open=[{'kind':x['kind'],'session_id':x['session_id'],'platform':x.get('platform'),'requested_at':x['requested_at'],'label':'Question de l’agent' if x['kind']=='clarify' else 'Approbation'} for x in rows if x['resolved_at'] is None and x['requested_at']>=now-86400], median_response_s=statistics.median(resolved) if resolved else None, resolved_count=len(resolved), recorded_since=min(timestamps) if timestamps else None)
+                if days == 1:
+                    calls = db.execute('SELECT ts,model,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens FROM calls WHERE ts>=? AND ts<?', (start,now)).fetchall()
+                    if calls:
+                        hourly=collections.defaultdict(collections.Counter)
+                        for row in calls:
+                            timestamp=dt.datetime.fromtimestamp(row['ts'],PARIS).replace(minute=0,second=0,microsecond=0).timestamp()
+                            hourly[timestamp][row['model'] or 'inconnu'] += sum(row[k+'_tokens'] or 0 for k in BUCKETS)
+                        result['series']={'bucket':'hour','models':sorted({m for x in hourly.values() for m in x}),'points':[{'t':t,'by_model':dict(v)} for t,v in sorted(hourly.items())],'note':'Détail enregistré depuis l’installation du plugin.'}
+        except Exception:
+            errors.append('Événements indisponibles')
+    try:
+        data=kpis(root, days, c); overview['sans_toi']={k:data['kpi1_sans_toi'].get(k) for k in ('pct','numerateur','denominateur')}; p=data['kpi2_tokens']['per_delivered_card']; overview['tokens_per_card']={'value':p.get('all_in_tokens'),'cards':p.get('cards_with_sessions')}
+    except Exception:
+        errors.append('KPIs Pilotage indisponibles')
+    c.commit(); c.close(); return result
+
+
+def get_cached(days):
+    root=root_path(); key=(str(root),str(cache_path(root)),days); cached=None; stale=True
+    try:
+        path = cache_path(root)
+        if path.exists():
+            with ro(path) as c:
+                row=c.execute('SELECT ts,data FROM summaries WHERE days=?',(days,)).fetchone()
+                if row:
+                    cached=json.loads(row[1]); stale=time.time()-row[0]>180
+    except Exception:
+        pass
+    if stale:
+        with LOCK:
+            if not WORKING:
+                WORKING.add(key)
+                def work():
+                    try:
+                        value=calculate(days,root)
+                        with cache(root) as c: c.execute('INSERT OR REPLACE INTO summaries VALUES(?,?,?)',(days,time.time(),json.dumps(value)))
+                    except Exception:
+                        pass
+                    finally:
+                        with LOCK: WORKING.discard(key)
+                threading.Thread(target=work,daemon=True,name='metrics-summary').start()
+    if cached:
+        cached['warming']=stale
+        return cached
+    return empty(days,root)

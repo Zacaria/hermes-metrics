@@ -1,0 +1,52 @@
+import importlib
+
+
+def test_summary_contract_and_missing_data(tmp_path, monkeypatch):
+    monkeypatch.setenv('HERMES_METRICS_ROOT', str(tmp_path))
+    monkeypatch.setenv('HERMES_METRICS_CACHE_DIR', str(tmp_path / 'cache'))
+    api = importlib.import_module('dashboard.plugin_api')
+    result = api.get_summary(days=7)
+    assert set(result) == {'generated_at', 'warming', 'period', 'thresholds', 'overview', 'series', 'models', 'levels', 'units', 'waiting', 'errors'}
+    assert result['overview']['sans_toi']['pct'] is None
+    assert result['waiting']['median_response_s'] is None
+    assert result['warming'] is True
+
+
+def test_http_validation_and_health(tmp_path, monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    monkeypatch.setenv('HERMES_METRICS_ROOT', str(tmp_path))
+    monkeypatch.setenv('HERMES_METRICS_CACHE_DIR', str(tmp_path / 'cache'))
+    from dashboard.plugin_api import router
+    app = FastAPI()
+    app.include_router(router, prefix='/api/plugins/hermes-metrics')
+    with TestClient(app) as client:
+        assert client.get('/api/plugins/hermes-metrics/health').json() == {'ok': True}
+        assert client.get('/api/plugins/hermes-metrics/summary?days=2').status_code == 422
+        assert client.get('/api/plugins/hermes-metrics/summary?days=7').status_code == 200
+
+
+def test_registration_hooks_record_metadata(tmp_path, monkeypatch):
+    import importlib.util
+    import sqlite3
+    import time
+    from pathlib import Path
+    monkeypatch.setenv('HERMES_METRICS_ROOT', str(tmp_path))
+    spec = importlib.util.spec_from_file_location('metrics_plugin_test', Path(__file__).parents[1] / '__init__.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    class Context:
+        def __init__(self): self.hooks = {}; self.unload = None
+        def register_hook(self, name, fn): self.hooks[name] = fn
+        def register_command(self, name, fn, description): self.command = fn
+        def on_unload(self, fn): self.unload = fn
+    ctx = Context(); module.register(ctx)
+    ctx.hooks['post_api_request'](usage={'input_tokens': 2}, session_id='s')
+    ctx.hooks['post_api_request'](usage=object())
+    ctx.hooks['on_human_input_request'](request_id='x', kind='clarify', session_id='s', platform='desktop', prompt='secret')
+    ctx.hooks['on_human_input_resolved'](request_id='x', outcome='answered')
+    ctx.unload()
+    with sqlite3.connect(tmp_path/'plugin-data/hermes-metrics/events.db') as db:
+        assert db.execute('select input_tokens from calls').fetchone()[0] == 2
+        assert db.execute('select platform,outcome from waits').fetchone() == ('desktop','answered')
+    assert ctx.command('') == 'http://127.0.0.1:9119/consommation'

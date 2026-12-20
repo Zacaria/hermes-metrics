@@ -1,0 +1,11 @@
+{
+  "name": "hermes-metrics",
+  "label": "Consommation",
+  "description": "Consommation et indicateurs de travail Hermes.",
+  "icon": "BarChart3",
+  "version": "0.1.0",
+  "tab": {"path": "/consommation", "position": "after:pilotage"},
+  "entry": "dist/index.js",
+  "css": "dist/style.css",
+  "api": "plugin_api.py"
+}

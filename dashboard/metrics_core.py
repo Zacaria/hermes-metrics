@@ -38,15 +38,18 @@ def extract_turns(path, session_id, settings=None):
             if current is not None:
                 current['failed'] = classify_message(content) == 'correction'
                 turns.append(current)
-            current = {'started_at': timestamp, 'last': timestamp, 'model_calls': 0, 'tool_calls': 0, 'failed': None}
+            current = {'started_at': timestamp, 'last': timestamp, 'active': 0, 'model_calls': 0, 'tool_calls': 0, 'failed': None}
         elif current is not None:
             if role in ('assistant', 'tool'):
+                gap = max(0, timestamp - current['last'])
+                current['active'] += gap if gap <= 600 else 0
                 current['last'] = timestamp
                 current['model_calls' if role == 'assistant' else 'tool_calls'] += 1
     if current is not None:
         turns.append(current)
     for turn in turns:
-        turn['duration'] = min(max(0, turn.pop('last') - turn['started_at']), 4 * 60 * 60)
+        turn.pop('last')
+        turn['duration'] = turn.pop('active')
         turn['level'] = complexity(turn['tool_calls'], turn['duration'] / 60, turn['model_calls'], settings)
     return turns
 
@@ -55,17 +58,29 @@ def link_kanban_session(run, sessions):
     """Only link a uniquely identifiable session; ambiguous runs remain unmeasured."""
     matches = [session for session in sessions
                if session.get('source') == 'kanban'
-               and all(session.get(key) == run.get(key) for key in ('profile', 'title', 'cwd'))
+               and session.get('profile') == run.get('profile')
+               and ((run.get('cwd') and session.get('cwd') == run.get('cwd')) or (run.get('title') and session.get('title') == run.get('title')))
                and run['started_at'] <= session['started_at'] <= (run.get('ended_at') or float('inf'))]
     return matches[0] if len(matches) == 1 else None
 
 
+_PRICES = {}
+
+
+def _pricing_entry(model, provider):
+    # One lookup per (model, provider) per process: the Hermes table reads config and models.dev each call.
+    key = (model, provider)
+    if key not in _PRICES:
+        from agent.usage_pricing import get_pricing_entry
+        _PRICES[key] = get_pricing_entry(model, provider=provider)
+    return _PRICES[key]
+
+
 def price_usage(model, provider, usage):
-    from agent.usage_pricing import get_pricing_entry
     model = re.sub(r'\[1m\]$', '', model or '', flags=re.I)
     subscription = provider in ('openai-codex', 'claude-subscription-directsdk-experimental')
-    price_provider = ('anthropic' if provider == 'claude-subscription-directsdk-experimental' else 'openai' if provider == 'openai-codex' else provider)
-    entry = get_pricing_entry(model, provider=price_provider)
+    price_provider = ('anthropic' if model.lower().startswith('claude') else 'openai' if model.lower().startswith('gpt') else provider)
+    entry = _pricing_entry(model, price_provider)
     total = Decimal(0)
     if entry:
         for bucket in ('input', 'output', 'cache_read', 'cache_write'):

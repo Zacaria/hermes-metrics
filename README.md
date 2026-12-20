@@ -6,11 +6,19 @@ Port de l'extension d'origine « Consommation » (archive `token-usage-dashboard
 
 ## Ce que mesure l'onglet
 
-L'onglet prévu rassemble la consommation Hermes, les niveaux de travail et les indicateurs existants de Pilotage. **Travail en cours : l'onglet et son API ne sont pas encore disponibles.**
+L'onglet rassemble les tokens par modèle, les travaux et leur niveau, les attentes humaines et les indicateurs existants de Pilotage.
 
 ## Comment c'est calculé
 
-La complexité utilise les seuils de la décision 2 et exclut les tokens. Les coûts sont des équivalents tarif API estimés et les abonnements sont indiqués comme inclus. Les données historiques sont lues en lecture seule ; les événements fins seront enregistrés à partir de l'installation.
+La complexité utilise les seuils de la décision 2 et exclut les tokens. Les coûts sont des équivalents tarif API estimés et les abonnements sont indiqués comme inclus. Les données historiques sont lues en lecture seule et rattachées à la date de début de session ; les événements fins sont enregistrés à partir de l'installation. Les tokens des tours sont répartis selon leur nombre de réponses du modèle. Les interruptions de plus de dix minutes ne comptent pas dans leur durée active.
+
+Les coûts sont recalculés au tarif actuel de Hermes (`agent/usage_pricing.py`), jamais repris de `estimated_cost_usd` : chaque ligne y est valorisée au tarif du jour où elle a été enregistrée, environ 25 % au-dessus du tarif actuel pour Claude. Les tokens comptent les lectures de cache, affichées à part : sur Claude, elles pèsent environ 120 fois les tokens d'entrée et de sortie. C'est ce qui rendait incohérent l'ancien relevé (787 sessions, 15,6 M tokens, 2 194 $).
+
+Un run Kanban arrêté par un mur de quota (`rate_limited`) ou repris à la main (`reclaimed`) n'est pas une unité de travail : la carte repart et le modèle n'a rien produit. Un run est en échec s'il plante, abandonne, dépasse son délai ou ne démarre pas. Un sous-agent est en échec quand sa session ne s'est pas fermée normalement.
+
+Les KPIs « Tickets livrés sans toi » et « Tokens par carte livrée » viennent du script de Pilotage `scripts/kpi_tokens_per_card.py`, appelé tel quel et gardé en cache 10 minutes.
+
+Contrat de l'API : `docs/api.md`.
 
 ## Objectif
 
