@@ -88,3 +88,10 @@ def test_registration_hooks_record_metadata(tmp_path, monkeypatch):
         assert db.execute('select input_tokens from calls').fetchone()[0] == 2
         assert db.execute('select platform,outcome from waits').fetchone() == ('desktop','answered')
     assert ctx.command('') == 'http://127.0.0.1:9119/consommation'
+
+
+def test_kpi_script_ships_with_the_plugin():
+    from dashboard import hm_summary
+    # Pilotage 3.17.1 removed its copy: Consommation must call the one in its own package.
+    assert hm_summary.KPI_SCRIPT.is_file()
+    assert 'plugins/pilotage/scripts' not in hm_summary.KPI_SCRIPT.as_posix()

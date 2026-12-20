@@ -1,4 +1,4 @@
-# hermes-metrics 0.4.0
+# hermes-metrics 0.4.1
 
 Plugin Hermes « Consommation » : un onglet (dashboard web + app desktop) et la commande `/usage-dashboard`. Il agrège l'usage des tokens de Hermes et suit les KPIs qui guident l'amélioration continue.
 
@@ -10,11 +10,11 @@ L'onglet rassemble les tokens par modèle, les travaux et leur niveau et les ind
 
 ### Explorer l’activité
 
-L'en-tête affiche la version du plugin (« v0.4.0 »), lue dans le bundle chargé par la page : après un rechargement, c'est la preuve que la nouvelle version tourne. **Flux**, **Agents**, **Autonomie** et **Résultats** portent leurs vues propres. Les validations manuelles sont enregistrées depuis la 0.3.0 : règle et choix seulement, jamais la commande.
+L'en-tête affiche la version du plugin (« v0.4.1 »), lue dans le bundle chargé par la page : après un rechargement, c'est la preuve que la nouvelle version tourne. **Flux**, **Agents**, **Autonomie** et **Résultats** portent leurs vues propres. Les validations manuelles sont enregistrées depuis la 0.3.0 : règle et choix seulement, jamais la commande.
 
 Le bandeau présente aussi parallélisme, autonomie, temps bloqué et cartes livrées ; le sélecteur de **Modèles** permet de changer de métrique du graphique.
 
-Dans **Modèles**, glisser sur la courbe sélectionne une plage ; « Retour » et « Période entière » permettent de revenir en arrière. Cette plage filtre les graphiques et la liste de travail, sans modifier les chiffres clés. Le détail à l'heure ou par cinq minutes dépend des données enregistrées depuis l'installation. **Travail** montre le parallélisme, les unités et leur durée et coût estimé. **Objectifs** compare les indicateurs à la période précédente et aux seuils configurés dans Plugins › Consommation › Réglages ; une mesure absente est indiquée « non mesuré ».
+Dans **Modèles**, tirer sur les colonnes sélectionne une plage ; « Retour » et « Période entière » permettent de revenir en arrière. Cette plage filtre les graphiques et la liste de travail, sans modifier les chiffres clés. Le détail à l'heure ou par cinq minutes dépend des données enregistrées depuis l'installation. **Travail** montre le parallélisme, les unités et leur durée et coût estimé. Dans « Durée et coût », chaque point est une unité : le survol (ou un tap sur mobile) affiche son titre, son modèle, sa durée et son coût ; les 10 plus coûteuses et les 10 plus longues sont cerclées et nommées dans la bulle. Au-delà de 2 000 unités, les points superposés (même cellule de 3 px) sont regroupés derrière le plus coûteux, dont la bulle liste les autres. **Objectifs** compare les indicateurs à la période précédente et aux seuils configurés dans Plugins › Consommation › Réglages ; une mesure absente est indiquée « non mesuré ».
 
 ## Vues de consommation (0.4.0)
 
@@ -55,7 +55,9 @@ Les coûts sont recalculés au tarif actuel de Hermes (`agent/usage_pricing.py`)
 
 Un run Kanban arrêté par un mur de quota (`rate_limited`) ou repris à la main (`reclaimed`) n'est pas une unité de travail : la carte repart et le modèle n'a rien produit. Un run est en échec s'il plante, abandonne, dépasse son délai ou ne démarre pas. Un sous-agent est en échec quand sa session ne s'est pas fermée normalement.
 
-Les KPIs « Tickets livrés sans toi » et « Tokens par carte livrée » viennent du script de Pilotage `scripts/kpi_tokens_per_card.py`, appelé tel quel et gardé en cache 10 minutes.
+Les KPIs « Tickets livrés sans toi » et « Tokens par carte livrée » viennent de `scripts/kpi_tokens_per_card.py`, gardé en cache 10 minutes. Le script vivait dans Pilotage jusqu'à sa 3.17.1 ; il est maintenant livré avec Consommation et lit toujours les règles de livraison (`sans_toi`) dans le `plugin_api.py` de Pilotage installé.
+
+Les projets portent le nom du projet Hermes (`hermes project list`) dont un dossier contient celui de la session ; un worktree de carte (`/srv/hermes-ssd/workspaces/<dépôt>/…`) compte pour le dépôt `~/repos/<dépôt>`. Sans projet, c'est le nom du dossier.
 
 Contrat de l'API : `docs/api.md`.
 
@@ -80,7 +82,7 @@ done
 1. Le plugin mesure Hermes seul, pas les bases d'origine de la tour (Zacaria, 20/12/2026).
 2. Chaque unité de travail porte un niveau **simple / moyenne / complexe** (demande de Zacaria, 20/12/2026). Règle reprise de l'extension, 6 points : appels d'outils (15 et 60), durée active (5 et 20 min), appels au modèle (20 et 80) ; 0–1 = simple, 2–4 = moyenne, 5+ = complexe ; tokens exclus. Appliquée aux runs Kanban, aux sous-agents et aux tours de l'agent principal (une demande → la réponse). Seuils réglables dans les réglages du plugin. *Choix de l'agent : unités et réglage.*
 3. Le niveau est croisé avec le modèle, les tokens, le coût estimé et l'échec, pour répondre à « quel modèle sur quel niveau, à quel coût » (ex. un modèle haut de gamme sur des tâches simples). *Choix de l'agent.*
-4. Les KPIs déjà calculés par Pilotage (« Tickets livrés sans toi » dans `GET /metrics`, tokens par carte livrée dans `scripts/kpi_tokens_per_card.py`) sont réutilisés, pas recalculés.
+4. Les KPIs déjà calculés par Pilotage (« Tickets livrés sans toi » dans `GET /metrics`, tokens par carte livrée dans `scripts/kpi_tokens_per_card.py`, repris de Pilotage) sont réutilisés, pas recalculés.
 5. Historique depuis `~/.hermes/state.db` (lecture seule, requêtes indexées, cache) ; zoom à l'heure ou 5 min, approbations et `clarify` enregistrés à partir de l'installation par hooks (`post_api_request`, `post_approval_response`, `on_human_input_resolved`) dans la base SQLite du plugin.
 6. Les coûts sont des estimations au tarif API, affichées comme telles ; les abonnements sont « inclus ». Les compteurs Claude (coût estimé incohérent avec les tokens) sont vérifiés avant d'être affichés.
 7. Interface : UI de l'app Hermes (variables du thème, ni couleur ni police propres), comme Pilotage.

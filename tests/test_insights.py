@@ -53,3 +53,19 @@ def test_insights_http_validation():
         response=client.get('/insights?days=5')
         assert response.status_code==422
         assert response.json()['detail']=='days must be 1, 7, 30 or 90'
+
+
+def test_project_uses_hermes_project_name(tmp_path):
+    from dashboard import hm_insights
+    repo = tmp_path/'repos/drive'; repo.mkdir(parents=True)
+    with sqlite3.connect(tmp_path/'projects.db') as db:
+        db.execute('CREATE TABLE projects (id TEXT PRIMARY KEY, slug TEXT, name TEXT, primary_path TEXT, archived INTEGER DEFAULT 0)')
+        db.execute('CREATE TABLE project_folders (project_id TEXT, path TEXT)')
+        db.execute("INSERT INTO projects VALUES ('p1','driving-playground','Driving Playground',?,0)", (str(repo),))
+        db.execute("INSERT INTO project_folders VALUES ('p1',?)", (str(repo),))
+    projects = hm_insights.hermes_projects(tmp_path)
+    assert projects == [(str(repo), 'Driving Playground')]
+    assert hm_insights.project_name(str(repo/'src'), projects) == 'Driving Playground'
+    assert hm_insights.project_name('/elsewhere/xyz', projects) == 'xyz'
+    real = [(__import__('os').path.realpath('/home/hermes/repos/drive'), 'Driving Playground')]
+    assert hm_insights.project_name('/srv/hermes-ssd/workspaces/drive/some-card', real) == 'Driving Playground'

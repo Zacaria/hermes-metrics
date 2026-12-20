@@ -82,12 +82,16 @@ def cached_turns(c, path, session, settings):
     return turns
 
 
+# Pilotage 3.17.1 dropped this script from its package; it lives here and reads Pilotage's rules.
+KPI_SCRIPT = Path(__file__).resolve().parents[1] / 'scripts/kpi_tokens_per_card.py'
+
+
 def kpis(root, days, c):
     row = c.execute('SELECT ts,data FROM kpis WHERE days=?', (days,)).fetchone()
     if row and time.time() - row[0] < 600:
         return json.loads(row[1])
     env = dict(os.environ); env.pop('HERMES_KANBAN_DB', None); env.pop('HERMES_KANBAN_BOARD', None)
-    p = subprocess.run([str(root/'hermes-agent/venv/bin/python'), '-I', str(root/'plugins/pilotage/scripts/kpi_tokens_per_card.py'), '--days', str(days)], capture_output=True, text=True, timeout=90, env=env, check=True)
+    p = subprocess.run([str(root/'hermes-agent/venv/bin/python'), '-I', str(KPI_SCRIPT), '--days', str(days)], capture_output=True, text=True, timeout=90, env=env, check=True)
     data = json.loads(p.stdout)
     c.execute('INSERT OR REPLACE INTO kpis VALUES(?,?,?)', (days, time.time(), json.dumps(data)))
     return data
