@@ -90,3 +90,4 @@
 .hm-root .hm-tooltip{position:fixed;z-index:1000;pointer-events:none;max-width:min(320px,90vw);padding:8px;border:1px solid var(--ui-stroke-secondary,var(--border));border-radius:7px;background:var(--ui-bg-elevated,var(--portal-page-background,var(--background)));color:var(--ui-text-primary,var(--midground,var(--foreground)));font-size:12px;overflow-wrap:anywhere}
 .hm-root .hm-tooltip[hidden]{display:none}
 @media(max-width:640px){.hm-root .hm-figures{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.hm-root .hm-tabs{flex-wrap:wrap;overflow-x:visible}}
