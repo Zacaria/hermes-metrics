@@ -34,6 +34,12 @@ def register(ctx):
         except Exception:
             pass
 
+    def approval(**kw):
+        try:
+            recorder.approval(**{k: kw.get(k) for k in ('session_id', 'pattern_key', 'description', 'choice')})
+        except Exception:
+            pass
+
     def command(_args=''):
         try:
             import yaml
@@ -46,6 +52,7 @@ def register(ctx):
     ctx.register_hook('post_api_request', api)
     ctx.register_hook('on_human_input_request', request)
     ctx.register_hook('on_human_input_resolved', resolve)
+    ctx.register_hook('post_approval_response', approval)
     ctx.register_command('usage-dashboard', command, description='Ouvrir l’onglet Consommation')
     if hasattr(ctx, 'on_unload'):
         ctx.on_unload(recorder.close)

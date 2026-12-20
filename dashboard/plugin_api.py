@@ -40,4 +40,8 @@ def get_activity(days: str = '7'):
 
 @router.get('/health')
 def health():
-    return {'ok': True}
+    try:
+        version = json.loads((_dashboard / 'manifest.json').read_text())['version']
+    except (OSError, ValueError, KeyError):
+        version = None
+    return {'ok': True, 'version': version}

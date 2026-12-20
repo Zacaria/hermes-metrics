@@ -1,10 +1,10 @@
 name: hermes-metrics
 label: Consommation
-version: 0.2.2
+version: 0.3.0
 requires_hermes: ">=1.0.4"
 author: Zacaria Chtatar
 description: Consommation de tokens et indicateurs de travail Hermes.
-provides_hooks: [post_api_request, on_human_input_request, on_human_input_resolved]
+provides_hooks: [post_api_request, on_human_input_request, on_human_input_resolved, post_approval_response]
 config_schema:
   tools_medium: {type: integer, default: 15, label: Outils moyen}
   tools_high: {type: integer, default: 60, label: Outils élevé}

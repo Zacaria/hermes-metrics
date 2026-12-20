@@ -16,6 +16,8 @@ except ImportError:
 COLUMNS = ['kind', 'profile', 'title', 'model', 'level', 'started_at', 'ended_at', 'active_s', 'tokens', 'api_cost_usd', 'outcome', 'relaunch_s', 'waited', 'follow_up']
 # The previous period only feeds the trend comparison, so it carries the timing fields alone.
 PREVIOUS_COLUMNS = ['kind', 'started_at', 'ended_at', 'relaunch_s', 'waited', 'follow_up']
+# One row per Kanban card closed in the period: delivered (completed) or abandoned (archived without completing).
+CARD_COLUMNS = ['board', 'task_id', 'title', 'outcome', 'at', 'runs', 'active_s', 'tokens', 'api_cost_usd']
 LOCK = threading.Lock()
 WORKING = set()
 GOALS = {'parallelism': (1.5, 1, 20), 'autonomy': (97, 0, 100), 'relaunch_minutes': (2, 0, 240), 'correction': (10, 0, 100)}
@@ -39,7 +41,7 @@ def goals(root):
 
 def empty(days, root):
     now = time.time(); start = now - days * 86400
-    return {'generated_at': now, 'warming': True, 'period': {'days': days, 'start': start, 'end': now}, 'previous': {'start': start-days*86400, 'end': start}, 'columns': COLUMNS, 'units': [], 'previous_columns': PREVIOUS_COLUMNS, 'previous_units': [], 'fine_since': None, 'fine': {'bucket_s': 300, 'models': [], 'points': []}, 'daily': {'bucket': 'hour' if days == 1 else 'day', 'models': [], 'points': []}, 'goals': goals(root), 'errors': []}
+    return {'generated_at': now, 'warming': True, 'period': {'days': days, 'start': start, 'end': now}, 'previous': {'start': start-days*86400, 'end': start}, 'columns': COLUMNS, 'units': [], 'previous_columns': PREVIOUS_COLUMNS, 'previous_units': [], 'fine_since': None, 'fine': {'bucket_s': 300, 'models': [], 'points': []}, 'daily': {'bucket': 'hour' if days == 1 else 'day', 'models': [], 'points': []}, 'goals': goals(root), 'waits': [], 'approvals': {'since': None, 'rows': []}, 'cards': {'columns': CARD_COLUMNS, 'rows': []}, 'errors': []}
 
 
 def series(points, keep=6):
@@ -66,6 +68,19 @@ def calculate(days, root=None):
         except Exception:
             result['errors'].append('Événements indisponibles')
     result['fine_since'] = fine_since
+    if events.exists():
+        try:
+            with summary.ro(events) as db:
+                result['waits'] = [[w['session_id'], w['kind'], round(w['requested_at']), round(w['resolved_at']) if w['resolved_at'] is not None else None, w['outcome']] for w in db.execute('SELECT session_id,kind,requested_at,resolved_at,outcome FROM waits WHERE requested_at<? AND (resolved_at IS NULL OR resolved_at>=?) ORDER BY requested_at', (now, start))]
+                try:
+                    since = db.execute('SELECT min(ts) FROM approvals').fetchone()[0]
+                    rows = db.execute('SELECT pattern_key,description,choice,count(*) AS n,max(ts) AS last FROM approvals WHERE ts>=? AND ts<? GROUP BY pattern_key,description,choice', (start, now)).fetchall()
+                    result['approvals'] = {'since': since, 'rows': [[r['pattern_key'], r['description'], r['choice'], r['n'], round(r['last'])] for r in rows]}
+                except sqlite3.OperationalError:
+                    pass  # no approval recorded yet: the table appears with the first one
+        except Exception:
+            if 'Événements indisponibles' not in result['errors']:
+                result['errors'].append('Événements indisponibles')
     fine = collections.defaultdict(collections.Counter)
     hourly = collections.defaultdict(collections.Counter)
     for call in calls:
@@ -128,6 +143,26 @@ def calculate(days, root=None):
         except Exception:
             err = 'Base Kanban illisible : '+str(path)
             if err not in result['errors']: result['errors'].append(err)
+    closed = []
+    for path in (root/'kanban/boards').glob('*/kanban.db'):
+        if path.parent.name.startswith('_'): continue
+        try:
+            with summary.ro(path) as db:
+                for r in db.execute('SELECT id,title,completed_at FROM tasks WHERE completed_at>=? AND completed_at<?', (start, now)):
+                    closed.append((path.parent.name, r['id'], r['title'], 'livree', r['completed_at']))
+                for r in db.execute("SELECT t.id,t.title,max(e.created_at) AS at FROM tasks t JOIN task_events e ON e.task_id=t.id AND e.kind='archived' WHERE t.status='archived' AND t.completed_at IS NULL AND e.created_at>=? AND e.created_at<? GROUP BY t.id", (start, now)):
+                    closed.append((path.parent.name, r['id'], r['title'], 'abandonnee', r['at']))
+        except Exception:
+            pass  # the same unreadable board is already reported above
+    work = collections.defaultdict(lambda: [0, 0, 0, None, 0])
+    for u in capture['units']:
+        if u.get('kind') == 'kanban' and u.get('task_id'):
+            w = work[(u.get('board'), u['task_id'])]
+            w[0] += 1; w[1] += round((u['active_minutes'] or 0)*60); w[2] += u['tokens'] or 0; w[4] += 1
+            if u['api_cost_usd'] is not None: w[3] = (w[3] or 0) + u['api_cost_usd']
+    for board, task, title, outcome, at in sorted(closed, key=lambda c: c[4]):
+        runs, active, tokens, cost, _ = work.get((board, task), [0, 0, 0, None, 0])
+        result['cards']['rows'].append([board, task, (title or '')[:60], outcome, at, runs, active if runs else None, tokens if runs else None, round(cost, 3) if cost is not None else None])
     def stamp(t):
         return round(t) if t is not None else None
     for u in capture['units']:

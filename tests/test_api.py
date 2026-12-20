@@ -1,3 +1,5 @@
+from pathlib import Path
+import json
 import importlib
 
 
@@ -57,7 +59,7 @@ def test_http_validation_and_health(tmp_path, monkeypatch):
     app = FastAPI()
     app.include_router(router, prefix='/api/plugins/hermes-metrics')
     with TestClient(app) as client:
-        assert client.get('/api/plugins/hermes-metrics/health').json() == {'ok': True}
+        assert client.get('/api/plugins/hermes-metrics/health').json() == {'ok': True, 'version': json.loads((Path(__file__).resolve().parents[1] / 'dashboard/manifest.json').read_text())['version']}
         assert client.get('/api/plugins/hermes-metrics/summary?days=2').status_code == 422
         assert client.get('/api/plugins/hermes-metrics/summary?days=7').status_code == 200
 
