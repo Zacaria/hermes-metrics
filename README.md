@@ -1,20 +1,57 @@
-# hermes-metrics 0.4.2
+<div align="center">
 
-A « Consommation » (usage) tab for [Hermes Agent](https://hermes-agent.nousresearch.com/docs): tokens and API-equivalent cost per model, project and task, cache reuse, a 53-week calendar, how long and how much each unit of work took, and ranked improvement leads. It reads your Hermes `state.db` read-only and records finer events through plugin hooks. Works in the web dashboard and the desktop app, follows the Hermes theme. The interface is in French.
+<img src="docs/img/hero.png" alt="hermes-metrics: the Consommation tab inside Hermes Agent" width="100%">
+
+# hermes-metrics
+
+**Know where every token goes.**
+Tokens, API-equivalent cost and the work behind them, per model, project and task, inside [Hermes Agent](https://hermes-agent.nousresearch.com/docs).
+
+![version](https://img.shields.io/badge/version-0.4.2-ffe6cb?labelColor=041c1c)
+![Hermes plugin](https://img.shields.io/badge/Hermes-plugin-ffe6cb?labelColor=041c1c)
+![licence](https://img.shields.io/badge/licence-MIT-ffe6cb?labelColor=041c1c)
+
+[Install](#install) · [Features](#features) · [How it is calculated](#how-it-is-calculated) · [API](docs/api.md) · [Pilotage](https://github.com/Zacaria/hermes-pilotage)
+
+</div>
+
+## Install
 
 ```sh
 hermes plugins install Zacaria/hermes-metrics --enable
 ```
 
-Companion of [Pilotage](https://github.com/Zacaria/hermes-pilotage). MIT licence.
+Then open the **Consommation** tab in the web dashboard or the desktop app, or run `/usage-dashboard`. It reads your Hermes `state.db` read-only, records finer events through plugin hooks and follows the Hermes theme. The interface is in French. Each Hermes profile loads its own plugins: see [Install in every profile](#install-in-every-profile).
 
-![Consommation tab: key figures, improvement leads, evolution over time](docs/img/vue-ensemble.png)
+## Features
 
-*Screenshots use the sample data in `tests/fixtures/`, not real usage.*
+<img src="docs/img/demo.gif" alt="Hovering the usage chart, dragging to zoom on ten days, then switching to the duration and cost of each unit of work" width="100%">
 
----
+### Spot the waste before it adds up
 
-The plugin adds one tab (web dashboard and desktop app) and the `/usage-dashboard` command. It aggregates Hermes token usage and tracks the KPIs that guide continuous improvement.
+Key figures compared with the previous period, then at most five improvement leads ranked by estimated impact: a top-tier model on simple tasks, low cache reuse, a dominant project, a rising cost per million. Each lead opens its detail.
+
+<img src="docs/img/feature-leads.png" alt="Key figures and ranked improvement leads" width="100%">
+
+### Cross-filter models, projects and days
+
+Click a model, a project or a day and every other block follows: cache reads and writes, cost per million and its trend, projects, the calendar and the hourly profile. Filters live in the URL, so the Back button undoes them.
+
+<img src="docs/img/feature-models.png" alt="Models and projects tables filtered on one model" width="100%">
+
+### A year of activity at a glance
+
+53 weeks of cost or tokens per day, and the hours you actually work with your agents.
+
+<img src="docs/img/feature-calendar.png" alt="53-week calendar and hourly profile" width="100%">
+
+### Every unit of work, timed and priced
+
+Each Kanban run, sub-agent and main-agent turn gets a level (simple, moyenne, complexe), a duration and a cost. The 10 most expensive and the 10 longest are circled and named.
+
+<img src="docs/img/feature-work.png" alt="Scatter plot of duration against cost for each unit of work" width="100%">
+
+<sub>All visuals use generated demo data, not real usage.</sub>
 
 ## What the tab measures
 
@@ -24,13 +61,9 @@ The tab brings together tokens per model, units of work and their level, and the
 
 The header shows the plugin version ("v0.4.2"), read from the bundle the page loaded: after a reload, it proves the new version is running. **Flux**, **Agents**, **Autonomie** and **Résultats** each have their own view. Manual approvals have been recorded since 0.3.0: the rule and the choice only, never the command.
 
-<img src="docs/img/mobile.png" alt="Consommation tab on mobile (390 px)" width="260" align="right">
-
 The banner also shows parallelism, autonomy, blocked time and delivered cards; the **Modèles** selector switches the chart metric.
 
 In **Modèles**, dragging across the columns selects a range; "Retour" and "Période entière" go back. The range filters the charts and the work list, not the key figures. Hourly or five-minute detail depends on data recorded since installation. **Travail** shows parallelism, units of work and their estimated duration and cost. In "Durée et coût", each dot is a unit: hover (or tap on mobile) shows its title, model, duration and cost; the 10 most expensive and the 10 longest are circled and named in the tooltip. Beyond 2,000 units, overlapping dots (same 3 px cell) are grouped behind the most expensive one, whose tooltip lists the others. **Objectifs** compares each indicator with the previous period and with the thresholds set in Plugins › Consommation › Réglages; a missing measure reads "non mesuré".
-
-![Objectifs tab: indicators, previous period, threshold and status](docs/img/objectifs.png)
 
 ## Usage views (0.4.2)
 
@@ -81,7 +114,7 @@ Projects take the name of the Hermes project (`hermes project list`) whose folde
 
 API contract: `docs/api.md`.
 
-## Install and update
+## Install in every profile
 
 Each Hermes profile loads its own plugins: install the plugin in every profile whose agents should be measured. All copies write to the same database, `~/.hermes/plugin-data/hermes-metrics/events.db`.
 
