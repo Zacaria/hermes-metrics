@@ -7,14 +7,17 @@ import assert from 'node:assert/strict';
 const source = readFileSync(new URL('../../desktop/plugin.js', import.meta.url), 'utf8')
   .replace("import * as sdk from '@hermes/plugin-sdk';", 'const sdk = globalThis.__sdk;')
   .replace("import * as React from 'react';", 'const React = globalThis.__react;')
-  .replace('export default {', 'globalThis.__plugin = {');
+  .replace('export default {', 'globalThis.__Rack = Rack; globalThis.__plugin = {');
 const head = [];
 const document = {head: {appendChild: node => { head.push(node); node.remove = () => head.splice(head.indexOf(node), 1); }}, createElement: tag => ({tag, dataset: {}})};
-const context = {__sdk: {host: {}, ROUTES_AREA: 'routes', SIDEBAR_NAV_AREA: 'nav'}, __react: {createElement() {}, useState() {}, useEffect() {}, useRef() {}}, document, location: {hash: '', search: ''}, history: {}, URLSearchParams, Intl, Math, Number, console};
+const effects=[];
+const context = {__sdk: {host: {}, ROUTES_AREA: 'routes', SIDEBAR_NAV_AREA: 'nav', KEYBINDS_AREA:'keybinds'}, __react: {createElement() {}, useState: v=>[v,()=>{}], useEffect: f=>effects.push(f), useRef:()=>({current:null})}, document, location: {hash: '', search: ''}, history: {}, URLSearchParams, Intl, Math, Number, console};
 context.globalThis = context;
 vm.runInNewContext(source, context);
 const disposers = [], registered = [];
-context.__plugin.register({rest: async () => ({}), onDispose: f => disposers.push(f), registerMany: items => registered.push(...items)});
+let keybind,removed=false;
+context.__plugin.register({rest: async () => ({}), onDispose: f => disposers.push(f), registerMany: items => registered.push(...items),register: item=>{keybind=item;return ()=>{removed=true;};}});
+context.__Rack({data:null,busy:true,selected:null,navigate:()=>{}});const unmount=effects[0]();assert.equal(keybind.area,'keybinds');assert.equal(keybind.order,-1);assert.equal(keybind.data.id,'hermes-metrics.search');unmount();assert.equal(removed,true);
 assert.equal(head.length, 1, 'the plugin style must be inserted in document.head');
 assert.equal(head[0].tag, 'style');
 assert.match(head[0].textContent, /\.hm-root/);

@@ -35,6 +35,8 @@ def test_project_attribution_across_summary_insights_and_activity(tmp_path, monk
     result = hm_summary.calculate(7, tmp_path)
     projects = {p['name']: p for p in result['projects']}
     assert set(projects) == {'Atelier', 'Jardin'}
+    assert projects['Atelier']['hermes_project'] is True
+    assert projects['Jardin']['hermes_project'] is True
     assert projects['Atelier']['api_cost_usd'] == result['overview']['api_cost_usd']['value'] == 2
     assert projects['Atelier']['tokens'] == 100
     assert projects['Atelier']['previous_tokens'] == 50

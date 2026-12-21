@@ -658,7 +658,8 @@
         "simple": 60,
         "moyenne": 50,
         "complexe": 40
-      }
+      },
+      "hermes_project": true
     },
     {
       "name": "fiction-luciole",
@@ -672,7 +673,8 @@
         "simple": 40,
         "moyenne": 30,
         "complexe": 25
-      }
+      },
+      "hermes_project": true
     },
     {
       "name": "Sans dossier",
@@ -686,7 +688,8 @@
         "simple": 20,
         "moyenne": 20,
         "complexe": 15
-      }
+      },
+      "hermes_project": false
     },
     {
       "name": "fiction-jardin",
@@ -700,7 +703,8 @@
         "simple": 0,
         "moyenne": 0,
         "complexe": 0
-      }
+      },
+      "hermes_project": true
     }
   ]
 }

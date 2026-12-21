@@ -267,8 +267,9 @@ def calculate(days, root=None, _capture=None):
     overview['api_cost_usd'] = {'value': cost, 'previous': prevcost, 'included_share': included_cost/cost if cost else None}
     result['series']['models'], result['series']['points'] = fold_series({t: dict(v) for t, v in series.items()})
     project_rows = {}
+    native_names = set(hm_core.hermes_project_names(root))
     def project_row(name):
-        return project_rows.setdefault(name, {'name': name, 'api_cost_usd': 0, 'previous_api_cost_usd': 0,
+        return project_rows.setdefault(name, {'name': name, 'hermes_project': name in native_names, 'api_cost_usd': 0, 'previous_api_cost_usd': 0,
             'tokens': 0, 'previous_tokens': 0, 'units': 0, 'previous_units': 0,
             'levels': dict.fromkeys(LEVEL_ORDER, 0), '_costs': [[], []]})
     for name in hm_core.hermes_project_names(root): project_row(name)
@@ -325,7 +326,7 @@ def get_cached(days):
                 row=c.execute('SELECT ts,data FROM summaries WHERE days=?',(days,)).fetchone()
                 if row:
                     cached=json.loads(row[1]); stale=time.time()-row[0]>180
-                    if 'projects' not in cached or 'levels_total' not in cached:
+                    if 'projects' not in cached or 'levels_total' not in cached or any('hermes_project' not in p for p in cached['projects']):
                         cached = None; stale = True
     except Exception:
         pass

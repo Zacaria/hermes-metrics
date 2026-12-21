@@ -39,7 +39,7 @@ Réponse JSON (toutes les dates en secondes epoch, coûts en dollars US « équi
                "api_cost_usd": 210.0, "share_of_spend": 0.07}]
   },
   "levels_total": {"simple": 120, "moyenne": 100, "complexe": 80},
-  "projects": [{"name": "Atelier", "api_cost_usd": 120.5, "previous_api_cost_usd": 100.0,
+  "projects": [{"name": "Atelier", "hermes_project": true, "api_cost_usd": 120.5, "previous_api_cost_usd": 100.0,
                 "tokens": 30000000, "previous_tokens": 28000000, "units": 40, "previous_units": 35,
                 "levels": {"simple": 20, "moyenne": 15, "complexe": 5}}],
   "units": [
@@ -70,6 +70,7 @@ Règles :
 - Une mesure absente vaut `null` (l'interface affiche « non mesuré »), jamais 0.
 - `units` est limité à 200 lignes, complexes d'abord puis par durée.
 - `projects` couvre tous les projets Hermes non archivés et les autres dossiers ayant une activité, triés par coût décroissant puis nom. Les tokens et coûts viennent des usages selon le début de session ; les unités et niveaux selon leur propre début. La période précédente a la même durée. Une période sans usage a un coût nul ; si tous ses usages sont non tarifés, son coût est `null`. Les coûts partiellement tarifés additionnent les usages connus. La somme peut différer légèrement des `facts` d'insights arrondis par heure ; ces derniers incluent aussi les heures chevauchant la limite de période.
+- `projects[].hermes_project` vaut `true` pour un projet Hermes natif non archivé, `false` pour un nom de dossier de repli.
 - `levels_total` compte toutes les unités de chaque niveau avant la limite des 200 lignes, y compris les unités sans modèle ; une unité sans niveau ne figure dans aucun compte. `levels` reste la matrice niveau × modèle et ses alertes.
 - Le `project` d'une unité suit le dossier de sa session ou de ses parents. Un run Kanban sans session utilise le dossier de la carte ; sans dossier, « Sans dossier ».
 - `errors` liste en français les sources illisibles (ex. « KPIs Pilotage indisponibles »). Si la table de tarifs Hermes (`agent/usage_pricing.py`, tarifs publics des fournisseurs) ne se charge pas, `errors` contient « Tarifs Hermes indisponibles : équivalent API non calculé » et ce résumé ne remplace pas un résumé chiffré déjà en cache.
