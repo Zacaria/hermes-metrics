@@ -88,3 +88,4 @@ assert.match(renderToStaticMarkup(React.createElement(Page,{initialData:fixture,
 const oldBackend=structuredClone(insights);delete oldBackend.facts;const oldHtml=renderToStaticMarkup(React.createElement(Page,{initialData:fixture,initialInsights:oldBackend}));
 assert.match(oldHtml,/id="hm-analyse"[^]*Cette partie s’affichera au prochain redémarrage de Hermes\./);assert.doesNotMatch(oldHtml,/Rien sur ce filtre/);
 console.log('PASS activity metrics and charts');
+location.search='';const beforeRestart=structuredClone(fixture);delete beforeRestart.projects;delete beforeRestart.levels_total;const beforeRestartHtml=renderToStaticMarkup(React.createElement(Page,{initialData:beforeRestart,initialActivity:activity}));assert.match(beforeRestartHtml,/La liste des projets s’affichera au prochain redémarrage de Hermes/);assert.doesNotMatch(beforeRestartHtml,/Aucun projet ne correspond|0 simples/);console.log('PASS rack before backend restart');
