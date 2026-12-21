@@ -219,7 +219,7 @@ def calculate(days, root=None):
         s=current[k]; own=session_cost.get(k,[0,None]); subs=[session_cost.get(x,[0,None]) for x in members if x!=k]
         subcost=sum(x[1] for x in subs if x[1] is not None) if any(x[1] is not None for x in subs) else (0 if not subs and own[1] is not None else None)
         cost=add_cost(own[1],subcost)
-        result['tasks'].append({'session_id':s['id'],'title':(s.get('title') or 'Tâche sans titre')[:60],'profile':s['profile'],'source':s.get('source'),'model':summary.model_name(s.get('model')),'started_at':s['started_at'],'own_cost_usd':own[1],'subagents_cost_usd':subcost,'subagents':len(subs),'total_cost_usd':cost,'tokens':sum(session_cost.get(x,[0,None])[0] for x in members),'board':None,'task_id':None})
+        result['tasks'].append({'session_id':s['id'],'title':(s.get('title') or 'Tâche sans titre')[:60],'profile':s['profile'],'source':s.get('source'),'model':summary.model_name(s.get('model')),'project':project(k),'started_at':s['started_at'],'own_cost_usd':own[1],'subagents_cost_usd':subcost,'subagents':len(subs),'total_cost_usd':cost,'tokens':sum(session_cost.get(x,[0,None])[0] for x in members),'board':None,'task_id':None})
     result['tasks'].sort(key=lambda t:-(t['total_cost_usd'] or 0))
     all_tasks=result['tasks']; result['tasks']=all_tasks[:20]
     piste=[]

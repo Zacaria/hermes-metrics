@@ -21,7 +21,7 @@ for(const tab of ['flux','agents','autonomie','objectifs','resultats','consommat
   if(name==='empty'){assert.match(html,/non mesuré/);for(const label of ['Demandes sans intervention','Bloqué sans autre travail'])assert.match(html,new RegExp(label+'<\\/span><strong>non mesuré<\\/strong>'));}
   assert.match(html,new RegExp('id="hm-panel-'+tab+'"'));
   if(tab==='travail' && name==='full')assert.match(html,/Livrer le plugin/);
-  if(tab==='consommation' && name==='full'){assert.match(html,/de la dépense/); assert.ok(html.includes('Coût d’une tâche complète'));}
+  if(tab==='consommation' && name==='full'){assert.match(html,/de la dépense/); assert.ok(html.includes('Décomposition des tâches'));}
   console.log('PASS',tab,name);
 }
 for(const tab of ['flux','agents','autonomie','objectifs','resultats','consommation','travail']){
