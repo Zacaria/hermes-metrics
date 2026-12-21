@@ -15,7 +15,7 @@ assert(layout.months.length>=12&&layout.months.every(m=>m.text&&m.left>=0&&m.rig
 assert(await page.locator('.hm-calendar-months').evaluateAll(groups=>groups.every(group=>{const boxes=[...group.children].map(el=>el.getBoundingClientRect());return boxes.every((a,i)=>boxes.slice(i+1).every(b=>a.right<=b.left||b.right<=a.left||a.bottom<=b.top||b.bottom<=a.top));})),`${width}px month labels do not overlap`);
 if(width===320)assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'320px rack fits');
 if(width!==320){
-const out='/home/hermes/.hermes/profiles/builder/qa/hermes-metrics/rack-2026-12-21';mkdirSync(out,{recursive:true});
+const out=output+'/rack';mkdirSync(out,{recursive:true});
 const rack=page.getByRole('navigation',{name:'Projets'}), search=rack.getByRole('searchbox',{name:'Rechercher un projet'}), project=rack.getByRole('button',{name:/fiction-boreale/});
 assert.match(await project.innerText(),/1.?500 \$/);assert.match(await project.innerText(),/60 simples · 50 moyennes · 40 difficiles/);
 assert.equal(await rack.getByRole('button',{name:/Vue d'ensemble/}).getAttribute('aria-current'),'page');
