@@ -7,7 +7,7 @@
 **Know where every token goes.**
 Tokens, API-equivalent cost and the work behind them, per model, project and task, inside [Hermes Agent](https://hermes-agent.nousresearch.com/docs).
 
-![version](https://img.shields.io/badge/version-0.4.2-ffe6cb?labelColor=041c1c)
+![version](https://img.shields.io/badge/version-0.4.3-ffe6cb?labelColor=041c1c)
 ![Hermes plugin](https://img.shields.io/badge/Hermes-plugin-ffe6cb?labelColor=041c1c)
 ![licence](https://img.shields.io/badge/licence-MIT-ffe6cb?labelColor=041c1c)
 
@@ -59,17 +59,17 @@ The tab brings together tokens per model, units of work and their level, and the
 
 ### Exploring activity
 
-The header shows the plugin version ("v0.4.2"), read from the bundle the page loaded: after a reload, it proves the new version is running. **Flux**, **Agents**, **Autonomie** and **Résultats** each have their own view. Manual approvals have been recorded since 0.3.0: the rule and the choice only, never the command.
+The header shows the plugin version ("v0.4.3"), read from the bundle the page loaded: after a reload, it proves the new version is running. **Flux**, **Agents**, **Autonomie** and **Résultats** each have their own view. Manual approvals have been recorded since 0.3.0: the rule and the choice only, never the command.
 
 The banner also shows parallelism, autonomy, blocked time and delivered cards; the **Modèles** selector switches the chart metric.
 
 In **Modèles**, dragging across the columns selects a range; "Retour" and "Période entière" go back. The range filters the charts and the work list, not the key figures. Hourly or five-minute detail depends on data recorded since installation. **Travail** shows parallelism, units of work and their estimated duration and cost. In "Durée et coût", each dot is a unit: hover (or tap on mobile) shows its title, model, duration and cost; the 10 most expensive and the 10 longest are circled and named in the tooltip. Beyond 2,000 units, overlapping dots (same 3 px cell) are grouped behind the most expensive one, whose tooltip lists the others. **Objectifs** compares each indicator with the previous period and with the thresholds set in Plugins › Consommation › Réglages; a missing measure reads "non mesuré".
 
-## Usage views (0.4.2)
+## Usage views (0.4.3)
 
 The key figures include cache reuse and cost per million tokens, compared with the previous period. Improvement leads appear under the key figures and link to the matching detail.
 
-The "Modèles, projets et jours" section brings together cache reads and writes, cost per million and its trend, projects, 53 weeks of activity and the hourly profile. Clicking a model, a project or a day cross-filters the other blocks: models follow project and day, projects follow model and day, the calendar follows model and project, and the hourly profile follows all three. Filters live in the URL and the Back button undoes them. Hover, tap or focus shows chart and row details. The full cost of sessions and their descendants stays in Consommation. Amounts are API equivalents and dates are session start dates in Paris time; an unknown value is not a zero spend.
+The "Modèles, projets et jours" section below the timeline brings together the 53-week activity calendar, hourly profile, models and projects. The calendar wraps into panels so all days and month labels remain visible without horizontal scrolling, including in narrow windows. Clicking a model, a project or a day cross-filters the other blocks: models follow project and day, projects follow model and day, the calendar follows model and project, and the hourly profile follows all three. Filters live in the URL and the Back button undoes them. Hover, tap or focus shows chart and row details. The full cost of sessions and their descendants stays in Consommation. Amounts are API equivalents and dates are session start dates in Paris time; an unknown value is not a zero spend.
 
 Reuse is cache reads divided by the sum of inputs, cache writes and cache reads. The write share is cache-write cost divided by total cost; cost per million is total cost divided by all tokens, times one million.
 
