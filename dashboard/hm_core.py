@@ -1,6 +1,8 @@
 """Pure calculations used by Consommation."""
 
+import functools
 import logging
+import os
 import re
 import sqlite3
 import sys
@@ -122,3 +124,103 @@ def price_usage(model, provider, usage):
     else:
         total = None
     return {'billing': 'inclus' if subscription else 'estimé', 'api_equivalent_usd': float(total) if total is not None else None, 'pricing_version': entry.pricing_version if entry else None}
+
+PROJECTS = {}
+
+@functools.lru_cache(maxsize=1)
+def repo_symlinks():
+    root = Path.home() / 'repos'
+    try:
+        with os.scandir(root) as entries:
+            return sorted([(os.path.realpath(e.path), e.name) for e in entries if e.is_symlink()], key=lambda x: -len(x[0]))
+    except OSError:
+        return []
+
+
+def hermes_projects(root):
+    """(real folder, project name) of every native Hermes project, longest folder first."""
+    path = Path(root) / 'projects.db'
+    try:
+        stamp = path.stat().st_mtime
+    except OSError:
+        return []
+    if PROJECTS.get('key') != (str(path), stamp):
+        skip = {os.path.realpath(Path.home()), os.path.realpath(Path.home() / 'repos')}
+        rows = []; names = []
+        try:
+            with sqlite3.connect(path.resolve().as_uri() + '?mode=ro', uri=True, timeout=5) as db:
+                names = [row[0] for row in db.execute('SELECT name FROM projects WHERE archived=0')]
+                rows = db.execute('SELECT f.path, p.name FROM project_folders f JOIN projects p ON p.id=f.project_id '
+                                  'WHERE p.archived=0 UNION SELECT primary_path, name FROM projects WHERE archived=0 AND primary_path IS NOT NULL').fetchall()
+        except Exception:
+            rows = []
+        folders = {}
+        for folder, name in rows:
+            real = os.path.realpath(os.path.expanduser(folder))
+            if real not in skip:
+                folders.setdefault(real, name)
+        PROJECTS.update(key=(str(path), stamp), names=names, folders=sorted(folders.items(), key=lambda x: -len(x[0])))
+    return PROJECTS['folders']
+
+
+def hermes_project_names(root):
+    path = Path(root) / 'projects.db'
+    if not path.exists():
+        return []
+    hermes_projects(root)
+    return PROJECTS.get('names', []) if PROJECTS.get('key', (None,))[0] == str(path) else []
+
+
+def folder_name(p):
+    repos = str(Path.home() / 'repos')
+    if p.startswith(repos + os.sep):
+        return p[len(repos)+1:].split(os.sep)[0]
+    workspace = '/srv/hermes-ssd/workspaces/'
+    if p.startswith(workspace):
+        return p[len(workspace):].split(os.sep)[0]
+    kanban = str(Path.home() / '.hermes/kanban/boards') + os.sep
+    if p.startswith(kanban) and '/workspaces/' in p:
+        return 'Brouillons Kanban'
+    real = os.path.realpath(p)
+    for target, name in repo_symlinks():
+        if real == target or real.startswith(target + os.sep):
+            return name
+    return os.path.basename(p) or p
+
+
+def project_name(path, projects=()):
+    """The Hermes project's name (`hermes project list`) for a session folder, else the folder's name."""
+    if not path:
+        return 'Sans dossier'
+    p = os.path.normpath(os.path.expanduser(path))
+    if p == str(Path.home() / 'repos'):
+        return 'Tous les dépôts'
+    workspace = '/srv/hermes-ssd/workspaces/'
+    # A card worktree belongs to the canonical repo named by its first folder (~/repos/<repo>).
+    real = os.path.realpath(Path.home() / 'repos' / p[len(workspace):].split(os.sep)[0]) if p.startswith(workspace) else os.path.realpath(p)
+    for folder, name in projects:
+        if real == folder or real.startswith(folder + os.sep):
+            return name
+    return folder_name(p)
+
+
+def session_project_resolver(sessions, projects):
+    """Resolve project through the same-database parent chain, caching each lookup."""
+    cache = {}
+    def resolve(key):
+        if key in cache:
+            return cache[key]
+        seen = set(); cursor = key
+        while cursor in sessions and cursor not in seen:
+            if cursor in cache:
+                cache[key] = cache[cursor]
+                return cache[key]
+            seen.add(cursor); session = sessions[cursor]
+            path = session.get('cwd') or session.get('git_repo_root')
+            if path:
+                cache[key] = project_name(path, projects)
+                return cache[key]
+            cursor = (cursor[0], session.get('parent_session_id'))
+        cache[key] = 'Sans dossier'
+        return cache[key]
+    return resolve

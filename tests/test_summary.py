@@ -58,6 +58,8 @@ def test_unavailable_price_table_is_reported_and_never_replaces_a_priced_summary
     monkeypatch.setattr(summary.hm_core, '_pricing_table', lambda: (_ for _ in ()).throw(ImportError('hermes_yaml')))
     broken = summary.calculate(7, tmp_path)
     assert summary.PRICING_ERROR in broken['errors'] and broken['overview']['api_cost_usd']['value'] is None
+    assert broken['projects'][0]['api_cost_usd'] is None
+    assert broken['projects'][0]['previous_api_cost_usd'] == 0
     priced = {**broken, 'errors': [], 'overview': {**broken['overview'], 'api_cost_usd': {'value': 4.0, 'previous': None, 'included_share': 1.0}}}
     with summary.cache(tmp_path) as c: c.execute('INSERT OR REPLACE INTO summaries VALUES(?,?,?)', (7, 0, summary.json.dumps(priced)))
     summary.get_cached(7)

@@ -220,7 +220,8 @@
       "outcome": "ok",
       "started_at": 1766180000,
       "board": "personal-projects",
-      "task_id": "t_sample0"
+      "task_id": "t_sample0",
+      "project": "fiction-boreale"
     },
     {
       "kind": "subagent",
@@ -239,7 +240,8 @@
       "outcome": "ok",
       "started_at": 1766176400,
       "board": null,
-      "task_id": null
+      "task_id": null,
+      "project": "fiction-luciole"
     },
     {
       "kind": "main",
@@ -258,7 +260,8 @@
       "outcome": "en_cours",
       "started_at": 1766172800,
       "board": null,
-      "task_id": null
+      "task_id": null,
+      "project": "Sans dossier"
     },
     {
       "kind": "kanban",
@@ -277,7 +280,8 @@
       "outcome": "echec",
       "started_at": 1766169200,
       "board": "personal-projects",
-      "task_id": "t_sample3"
+      "task_id": "t_sample3",
+      "project": "fiction-boreale"
     },
     {
       "kind": "subagent",
@@ -296,7 +300,8 @@
       "outcome": "ok",
       "started_at": 1766165600,
       "board": null,
-      "task_id": null
+      "task_id": null,
+      "project": "fiction-luciole"
     },
     {
       "kind": "main",
@@ -315,7 +320,8 @@
       "outcome": "ok",
       "started_at": 1766162000,
       "board": null,
-      "task_id": null
+      "task_id": null,
+      "project": "Sans dossier"
     },
     {
       "kind": "kanban",
@@ -334,7 +340,8 @@
       "outcome": "en_cours",
       "started_at": 1766158400,
       "board": "personal-projects",
-      "task_id": "t_sample6"
+      "task_id": "t_sample6",
+      "project": "fiction-boreale"
     },
     {
       "kind": "subagent",
@@ -353,7 +360,8 @@
       "outcome": "echec",
       "started_at": 1766154800,
       "board": null,
-      "task_id": null
+      "task_id": null,
+      "project": "fiction-luciole"
     },
     {
       "kind": "main",
@@ -372,7 +380,8 @@
       "outcome": "ok",
       "started_at": 1766151200,
       "board": null,
-      "task_id": null
+      "task_id": null,
+      "project": "Sans dossier"
     },
     {
       "kind": "kanban",
@@ -391,7 +400,8 @@
       "outcome": "ok",
       "started_at": 1766147600,
       "board": "personal-projects",
-      "task_id": "t_sample9"
+      "task_id": "t_sample9",
+      "project": "fiction-boreale"
     },
     {
       "kind": "subagent",
@@ -410,7 +420,8 @@
       "outcome": "en_cours",
       "started_at": 1766144000,
       "board": null,
-      "task_id": null
+      "task_id": null,
+      "project": "fiction-luciole"
     },
     {
       "kind": "main",
@@ -429,7 +440,8 @@
       "outcome": "echec",
       "started_at": 1766140400,
       "board": null,
-      "task_id": null
+      "task_id": null,
+      "project": "Sans dossier"
     },
     {
       "kind": "kanban",
@@ -448,7 +460,8 @@
       "outcome": "ok",
       "started_at": 1766136800,
       "board": "personal-projects",
-      "task_id": "t_sample12"
+      "task_id": "t_sample12",
+      "project": "fiction-boreale"
     },
     {
       "kind": "subagent",
@@ -467,7 +480,8 @@
       "outcome": "ok",
       "started_at": 1766133200,
       "board": null,
-      "task_id": null
+      "task_id": null,
+      "project": "fiction-luciole"
     },
     {
       "kind": "main",
@@ -486,7 +500,8 @@
       "outcome": "en_cours",
       "started_at": 1766129600,
       "board": null,
-      "task_id": null
+      "task_id": null,
+      "project": "Sans dossier"
     },
     {
       "kind": "kanban",
@@ -505,7 +520,8 @@
       "outcome": "echec",
       "started_at": 1766126000,
       "board": "personal-projects",
-      "task_id": "t_sample15"
+      "task_id": "t_sample15",
+      "project": "fiction-boreale"
     },
     {
       "kind": "subagent",
@@ -524,7 +540,8 @@
       "outcome": "ok",
       "started_at": 1766122400,
       "board": null,
-      "task_id": null
+      "task_id": null,
+      "project": "fiction-luciole"
     },
     {
       "kind": "main",
@@ -543,7 +560,8 @@
       "outcome": "ok",
       "started_at": 1766118800,
       "board": null,
-      "task_id": null
+      "task_id": null,
+      "project": "Sans dossier"
     },
     {
       "kind": "kanban",
@@ -562,7 +580,8 @@
       "outcome": "en_cours",
       "started_at": 1766115200,
       "board": "personal-projects",
-      "task_id": "t_sample18"
+      "task_id": "t_sample18",
+      "project": "fiction-boreale"
     },
     {
       "kind": "subagent",
@@ -581,7 +600,8 @@
       "outcome": "echec",
       "started_at": 1766111600,
       "board": null,
-      "task_id": null
+      "task_id": null,
+      "project": "fiction-luciole"
     },
     {
       "kind": "main",
@@ -600,7 +620,8 @@
       "outcome": "ok",
       "started_at": 1766108000,
       "board": null,
-      "task_id": null
+      "task_id": null,
+      "project": "Sans dossier"
     }
   ],
   "waiting": {
@@ -618,5 +639,68 @@
     "resolved_count": 12,
     "recorded_since": 1766150000
   },
-  "errors": []
+  "errors": [],
+  "levels_total": {
+    "simple": 120,
+    "moyenne": 100,
+    "complexe": 80
+  },
+  "projects": [
+    {
+      "name": "fiction-boreale",
+      "api_cost_usd": 1500,
+      "previous_api_cost_usd": 1400,
+      "tokens": 400000000,
+      "previous_tokens": 350000000,
+      "units": 300,
+      "previous_units": 280,
+      "levels": {
+        "simple": 60,
+        "moyenne": 50,
+        "complexe": 40
+      }
+    },
+    {
+      "name": "fiction-luciole",
+      "api_cost_usd": 1000,
+      "previous_api_cost_usd": 900,
+      "tokens": 300000000,
+      "previous_tokens": 250000000,
+      "units": 200,
+      "previous_units": 180,
+      "levels": {
+        "simple": 40,
+        "moyenne": 30,
+        "complexe": 25
+      }
+    },
+    {
+      "name": "Sans dossier",
+      "api_cost_usd": 620.5,
+      "previous_api_cost_usd": 590.1,
+      "tokens": 212000000,
+      "previous_tokens": 201000000,
+      "units": 140,
+      "previous_units": 130,
+      "levels": {
+        "simple": 20,
+        "moyenne": 20,
+        "complexe": 15
+      }
+    },
+    {
+      "name": "fiction-jardin",
+      "api_cost_usd": 0,
+      "previous_api_cost_usd": 0,
+      "tokens": 0,
+      "previous_tokens": 0,
+      "units": 0,
+      "previous_units": 0,
+      "levels": {
+        "simple": 0,
+        "moyenne": 0,
+        "complexe": 0
+      }
+    }
+  ]
 }

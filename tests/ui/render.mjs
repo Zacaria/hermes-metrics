@@ -71,7 +71,7 @@ assert.match(partialHtml,/mesuré depuis le/);
 assert.match(partialHtml,/Demandes sans intervention<\/span><strong>0 %<\/strong>/);
 location.search='?tab=consommation';
 const insightHtml=renderToStaticMarkup(React.createElement(Page,{initialData:fixture,initialActivity:activity,initialInsights:insights}));
-for(const text of ['Modèles, projets et jours','drive','Construire une vue','Calendrier','Profil horaire','Réutilisation du cache','Coût par million','Pistes d’amélioration','atelier : projet dominant']) assert.ok(insightHtml.includes(text),text);
+for(const text of ['Modèles, projets et jours','fiction-boreale','Construire une vue','Calendrier','Profil horaire','Réutilisation du cache','Coût par million','Pistes d’amélioration','fiction-luciole : projet dominant']) assert.ok(insightHtml.includes(text),text);
 assert.match(insightHtml,/id="hm-pistes"/);assert.match(insightHtml,/équivalent API par million de tokens/);
 assert.match(insightHtml,/Réutilisation du cache<\/span><strong>57,5 %<\/strong>/);
 assert.match(insightHtml,/Coût par million<\/span><strong>5,37 \$<\/strong>/);

@@ -27,8 +27,8 @@
       "gpt-6.1-terra"
     ],
     "projects": [
-      "drive",
-      "atelier",
+      "fiction-boreale",
+      "fiction-luciole",
       "Sans dossier"
     ],
     "rows": [
@@ -161,7 +161,7 @@
     },
     {
       "id": "projet-dominant",
-      "text": "atelier : projet dominant",
+      "text": "fiction-luciole : projet dominant",
       "value": 4.0,
       "unit": "$",
       "link": {
@@ -169,7 +169,7 @@
         "anchor": "hm-projets"
       },
       "filter": {
-        "project": "atelier"
+        "project": "fiction-luciole"
       }
     }
   ]
