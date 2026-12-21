@@ -51,6 +51,22 @@ def test_insights_contract(tmp_path, monkeypatch):
     assert not any(p['id']=='ecritures-cache' for p in hm_insights.calculate(7,tmp_path)['pistes'])
 
 
+def test_all_tasks_are_available_before_filtering(tmp_path, monkeypatch):
+    from dashboard import hm_insights
+    now = time.time()
+    with sqlite3.connect(tmp_path/'state.db') as db:
+        db.execute('CREATE TABLE sessions (id TEXT, started_at REAL, cwd TEXT, model TEXT, source TEXT, parent_session_id TEXT, title TEXT)')
+        db.execute('CREATE TABLE session_model_usage (session_id TEXT, model TEXT, billing_provider TEXT, input_tokens INTEGER, output_tokens INTEGER, cache_read_tokens INTEGER, cache_write_tokens INTEGER)')
+        for i in range(25):
+            db.execute('INSERT INTO sessions VALUES (?,?,?,?,?,?,?)', (str(i), now-100, '/fiction/atelier', 'model-a' if i < 24 else 'model-b', 'cli', None, str(i)))
+            db.execute('INSERT INTO session_model_usage VALUES (?,?,NULL,?,0,0,0)', (str(i), 'model-a' if i < 24 else 'model-b', 25-i))
+    monkeypatch.setattr(hm_insights.core, 'price_usage', lambda model, provider, usage: {'api_equivalent_usd': usage.get('input_tokens', 0)})
+    tasks = hm_insights.calculate(7,tmp_path)['tasks']
+    assert len(tasks) == 25
+    assert tasks[-1]['model'] == 'model-b'
+    assert [t['total_cost_usd'] for t in tasks] == sorted((t['total_cost_usd'] for t in tasks), reverse=True)
+
+
 def test_insights_http_validation():
     from dashboard.plugin_api import router
     app=FastAPI(); app.include_router(router)
