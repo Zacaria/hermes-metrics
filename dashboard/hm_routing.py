@@ -18,7 +18,7 @@ except ImportError:
 LOCK = threading.Lock()
 WORKING = set()
 CACHE = {}
-ISSUES = ('reussi', 'echec', 'attente', 'autre', 'en_cours')
+ISSUES = ('reussi', 'echec', 'environnement', 'attente', 'autre', 'en_cours')
 LEVELS = ('simple', 'moyenne', 'complexe')
 RANK = {'haiku': 0, 'sonnet': 1, 'omr': 1, 'opus': 2, 'fable': 3}
 
@@ -35,7 +35,7 @@ def family(model):
 
 def empty(days):
     now = time.time()
-    return {'generated_at': now, 'warming': True, 'errors': [], 'period': {'days': days, 'start': now-days*86400, 'end': now}, 'since': None, 'runs': 0, 'issues': dict.fromkeys(ISSUES, 0), 'flows': [], 'saving': {'saving_usd': None, 'actual_usd': None, 'profile_usd': None, 'net_usd': None, 'runs_priced': 0, 'runs_unpriced': 0}, 'points': [], 'first_pass': {'ok': 0, 'judged': 0}, 'models': [], 'health': {'deciders': [], 'undecided': {'runs': 0, 'kept': 0, 'fallback': 0}, 'errors': []}, 'comparison': {'before': {'start': None, 'end': None}, 'profiles': [], 'levels': [{'level': level, 'before': {'runs': 0, 'first_pass': {'ok': 0, 'judged': 0}, 'cost_usd': None}, 'after': {'runs': 0, 'first_pass': {'ok': 0, 'judged': 0}, 'cost_usd': None}} for level in LEVELS], 'without_level': {'before': 0, 'after': 0}}}
+    return {'generated_at': now, 'warming': True, 'errors': [], 'period': {'days': days, 'start': now-days*86400, 'end': now}, 'since': None, 'runs': 0, 'issues': dict.fromkeys(ISSUES, 0), 'flows': [], 'saving': {'saving_usd': None, 'actual_usd': None, 'profile_usd': None, 'net_usd': None, 'runs_priced': 0, 'runs_unpriced': 0}, 'points': [], 'min_judged': 20, 'matrix': [], 'verdicts': [{'level': level, 'model': None, 'ok': 0, 'judged': 0, 'cost_usd': None, 'compared': None, 'reason': 'donnees_minces'} for level in LEVELS], 'first_pass': {'ok': 0, 'judged': 0}, 'models': [], 'health': {'deciders': [], 'undecided': {'runs': 0, 'kept': 0, 'fallback': 0}, 'errors': []}, 'comparison': {'before': {'start': None, 'end': None}, 'profiles': [], 'levels': [{'level': level, 'before': {'runs': 0, 'first_pass': {'ok': 0, 'judged': 0}, 'cost_usd': None}, 'after': {'runs': 0, 'first_pass': {'ok': 0, 'judged': 0}, 'cost_usd': None}} for level in LEVELS], 'without_level': {'before': 0, 'after': 0}}}
 
 
 def payload(value):
@@ -80,16 +80,6 @@ def error_causes(event):
         cause = 'confiance' if 'below' in d else 'transport' if 'transport_failed' in d or 'oserror' in d else 'delai' if 'timeout' in d else 'reponse' if 'invalid_answer' in d else 'autre'
         result.append((decider.lower(), cause))
     return set(result)
-
-
-def issue(run, block, session):
-    out = run.get('outcome') or run.get('status')
-    if out == 'running': return 'en_cours'
-    if out in ('completed', 'done', 'review_requested', 'changes_requested'): return 'reussi'
-    if out == 'blocked': return {'needs_input': 'attente', 'capability': 'echec', 'transient': 'echec'}.get(block.get('kind'), 'autre')
-    if out in ('crashed', 'timed_out'): return 'echec'
-    if out in ('gave_up', 'spawn_failed'): return 'echec' if session else 'autre'
-    return 'autre'
 
 
 def calculate_base(days, root=None):
@@ -154,7 +144,7 @@ def calculate_base(days, root=None):
             for field, value in (('cwd', r.get('workspace_path')), ('title', r.get('title'))):
                 if value: candidates.update(by_identity.get((r.get('profile'), field, value), {}))
             match = core.link_kanban_session(dict(r, cwd=r.get('workspace_path')), list(candidates.values())) if r['started_at'] >= lower else None
-            status = issue(r, b, match)
+            status = core.issue(r, b, match)
             model = ev.get('model') if ev else match.get('model') if match else None
             profile = r.get('profile')
             if profile not in profile_models:
@@ -173,7 +163,7 @@ def calculate_base(days, root=None):
             project = resolve((str(match['_path']), match['id'])) if match else core.project_name(r.get('workspace_path'), projects)
             reason = str(ev.get('reason') or '') if ev else ''
             conf = re.search(r'\bp=([0-9]+(?:\.[0-9]+)?)', reason)
-            item = dict(run=r, board=board, event=ev, model=family(model), version=summary.model_name(model) if model else None, profile_model=family(pm), issue=status, project=project, level=level, actual=actual, priced=priced, profile_cost=pcost if priced else None, saving=pcost-actual if priced else None, confidence=float(conf.group(1)) if conf else None, causes=error_causes(ev) if ev else set(), detail=(str(b.get('reason') or r.get('error') or '').strip()[:300] or None), first=None, rescued_by=None, rescued_ok=None)
+            item = dict(run=r, board=board, event=ev, model=family(model), version=summary.model_name(model) if model else None, profile_model=family(pm), issue=status, project=project, level=level, actual=actual, priced=priced, profile_cost=pcost if priced else None, saving=pcost-actual if priced else None, confidence=float(conf.group(1)) if conf else None, causes=error_causes(ev) if ev else set(), detail=(str(b.get('reason') or r.get('error') or '').strip() or None), first=None, rescued_by=None, rescued_ok=None)
             cards[r['task_id']].append(item)
             all_rows.append(item)
         for card in cards.values():
@@ -190,10 +180,53 @@ def calculate_base(days, root=None):
     return {'meta': result, 'rows': all_rows}
 
 
+def failure_summary(row):
+    out = row['run'].get('outcome') or row['run'].get('status')
+    detail = row['detail'] or ''
+    if out == 'blocked': return detail[:200] or 'Blocage sans motif'
+    text = detail.lower()
+    if out == 'timed_out': return 'Délai dépassé'
+    if 'budget exhausted' in text: return 'Budget d’itérations épuisé'
+    if 'protocol violation' in text or 'without calling kanban_complete' in text: return 'Terminé sans rendre la carte'
+    if 'gateway' in text: return 'Passerelle Hermes indisponible'
+    if out in ('gave_up', 'spawn_failed'): return 'Lancement impossible'
+    return 'Processus interrompu par l’hôte'
+
+
+def matrix_verdicts(rows):
+    cells = {}
+    for r in rows:
+        if not r['level'] or not r['model']: continue
+        cell = cells.setdefault((r['level'], r['model']), {'level': r['level'], 'model': r['model'], 'versions': [], 'runs': 0, 'ok': 0, 'judged': 0, 'environment': 0, 'cost_usd': None, 'cost_total_usd': None, 'runs_priced': 0})
+        cell['runs'] += 1
+        if r['version'] and r['version'] not in cell['versions']: cell['versions'].append(r['version'])
+        if r['first'] is not None:
+            cell['judged'] += 1; cell['ok'] += int(r['first'])
+        cell['environment'] += r['issue'] == 'environnement'
+        if r['actual'] is not None:
+            cell['runs_priced'] += 1; cell['cost_total_usd'] = (cell['cost_total_usd'] or 0) + r['actual']
+    for cell in cells.values():
+        cell['versions'].sort()
+        if cell['runs_priced']: cell['cost_usd'] = cell['cost_total_usd'] / cell['runs_priced']
+    matrix = sorted(cells.values(), key=lambda c: (LEVELS.index(c['level']), c['model']))
+    verdicts = []
+    for level in LEVELS:
+        candidates = [c for c in matrix if c['level'] == level and c['judged'] >= 20 and c['cost_usd'] is not None]
+        if not candidates:
+            verdicts.append({'level': level, 'model': None, 'ok': 0, 'judged': 0, 'cost_usd': None, 'compared': None, 'reason': 'donnees_minces'}); continue
+        best = max(c['ok']/c['judged'] for c in candidates)
+        winner = min((c for c in candidates if c['ok']/c['judged'] >= best - .05), key=lambda c: (c['cost_usd'], c['model']))
+        other = max(candidates, key=lambda c: c['cost_total_usd'])
+        compared = {k: other[k] for k in ('model', 'ok', 'judged', 'cost_usd')} if other is not winner else None
+        verdicts.append({'level': level, **{k: winner[k] for k in ('model', 'ok', 'judged', 'cost_usd')}, 'compared': compared, 'reason': 'seul_mesure' if len(candidates) == 1 else 'moins_cher'})
+    return matrix, verdicts
+
+
 def summarise(base, project=None):
     result = json.loads(json.dumps(base['meta'])); rows = [r for r in base['rows'] if project is None or r['project'] == project]
     start = result['period']['start']; now = result['period']['end']; since = result['since']; days = result['period']['days']
     current = [r for r in rows if r['event'] and start <= r['run']['started_at'] < now]
+    result['matrix'], result['verdicts'] = matrix_verdicts([r for r in rows if start <= r['run']['started_at'] < now])
     result['runs'] = len(current); flows = {}; models = {}; deciders = {}; health_errors = collections.Counter(); points = {}
     saving = result['saving']; fp = result['first_pass']
     for r in current:
@@ -208,8 +241,8 @@ def summarise(base, project=None):
             for x in (fp, m['first_pass']): x['judged'] += 1; x['ok'] += int(r['first'])
         rescued = r['rescued_by'] is not None
         if rescued: m['rescued'] += 1; m['rescued_ok'] += int(bool(r['rescued_ok']))
-        if r['issue'] == 'echec':
-            run = r['run']; m['failed'].append({'board': r['board'], 'task_id': run['task_id'], 'title': run.get('title'), 'project': r['project'], 'profile': run.get('profile'), 'started_at': run['started_at'], 'outcome': run.get('outcome') or run.get('status'), 'detail': r['detail'], 'decider': r['event'].get('decider'), 'reason': r['event'].get('reason'), 'confidence': r['confidence'], 'rescued_by': r['rescued_by'], 'rescued_ok': r['rescued_ok']})
+        if r['issue'] in ('echec', 'environnement'):
+            run = r['run']; m['failed'].append({'board': r['board'], 'task_id': run['task_id'], 'title': run.get('title'), 'project': r['project'], 'profile': run.get('profile'), 'started_at': run['started_at'], 'outcome': run.get('outcome') or run.get('status'), 'detail': r['detail'], 'cause': 'modele' if r['issue'] == 'echec' else 'environnement', 'summary': failure_summary(r), 'decider': r['event'].get('decider'), 'reason': r['event'].get('reason'), 'confidence': r['confidence'], 'rescued_by': r['rescued_by'], 'rescued_ok': r['rescued_ok']})
         if r['priced']:
             saving['runs_priced'] += 1
             for key, value in (('saving_usd', r['saving']), ('actual_usd', r['actual']), ('profile_usd', r['profile_cost']), ('net_usd', -r['actual'] if rescued else r['saving'])): saving[key] = (saving[key] or 0) + value
@@ -224,18 +257,18 @@ def summarise(base, project=None):
         health_errors.update(r['causes'])
         when = dt.datetime.fromtimestamp(r['run']['started_at'], summary.PARIS)
         bucket = when.replace(minute=0, second=0, microsecond=0) if days == 1 else when.replace(hour=0, minute=0, second=0, microsecond=0)
-        p = points.setdefault(bucket.timestamp(), [None, 0, 0])
+        p = points.setdefault(bucket.timestamp(), [None, 0, 0, 0])
         if r['saving'] is not None: p[0] = (p[0] or 0) + r['saving']
-        p[1] += r['issue'] == 'echec'; p[2] += rescued
+        p[1] += r['issue'] == 'echec'; p[2] += rescued; p[3] += r['issue'] == 'environnement'
     result['flows'] = sorted(flows.values(), key=lambda f: -f['runs']); result['models'] = sorted(models.values(), key=lambda m: -m['runs'])
     for m in result['models']: m['versions'].sort(); m['failed'].sort(key=lambda f: -f['started_at'])
     for d in deciders.values():
         conf = d.pop('_conf'); d.update(confidence_median=statistics.median(conf) if conf else None, confidence_min=min(conf) if conf else None)
     result['health']['deciders'] = list(deciders.values()); result['health']['errors'] = [{'decider': d, 'cause': c, 'runs': n} for (d,c),n in sorted(health_errors.items())]
-    total = [None, 0, 0]
+    total = [None, 0, 0, 0]
     for stamp, v in sorted(points.items()):
         if v[0] is not None: total[0] = (total[0] or 0) + v[0]
-        total[1] += v[1]; total[2] += v[2]
+        total[1] += v[1]; total[2] += v[2]; total[3] += v[3]
         result['points'].append([stamp, *total])
     profiles = sorted({r['run'].get('profile') for r in current if r['run'].get('profile') is not None})
     comp = result['comparison']; comp['profiles'] = profiles

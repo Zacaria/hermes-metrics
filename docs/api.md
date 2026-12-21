@@ -8,6 +8,7 @@ Réponse JSON (toutes les dates en secondes epoch, coûts en dollars US « équi
 
 ```json
 {
+  "contract": "0.7.0",
   "generated_at": 1766190000,
   "warming": false,
   "period": {"days": 7, "start": 1765585200, "end": 1766190000},
@@ -65,7 +66,7 @@ Règles :
 
 - `kind` : `kanban` (run de carte), `subagent` (sous-agent), `main` (tour de l'agent principal : un message de l'utilisateur jusqu'au suivant).
 - `level` : `simple` | `moyenne` | `complexe` (règle des six points, seuils dans `thresholds`).
-- `outcome` : `ok` | `echec` | `en_cours`. Pour un tour principal, `echec` = le message suivant est une correction.
+- `outcome` : `ok` | `echec` | `environnement` | `attente` | `autre` | `en_cours`. Pour un tour principal, `echec` = le message suivant est une correction. Le taux d'échec est `echec / (ok + echec)`, ou `null` sans unité jugée.
 - `billing` : `inclus` (abonnement) | `facture` | `inconnu`.
 - Une mesure absente vaut `null` (l'interface affiche « non mesuré »), jamais 0.
 - `units` est limité à 200 lignes, complexes d'abord puis par durée.
@@ -83,7 +84,7 @@ Lecture seule, 7 jours par défaut ; toute autre valeur répond HTTP 422 `days m
 - `period` (`days`, `start`, `end`), `generated_at`, `warming`, `errors`.
 - `facts` : objet toujours présent, y compris pendant le réchauffement. `columns` vaut `["day","hour","model","project","input","output","cache_read","cache_write","cost","cost_cache_write","sessions"]` ; `models` et `projects` sont les tableaux de noms indexés par les entiers `model` et `project` de chaque ligne de `rows`. Chaque ligne agrège un jour de Paris (epoch à minuit), une heure de Paris, un modèle et un projet : les quatre colonnes de tokens sont des sommes entières ; `cost` est le coût total et `cost_cache_write` le coût des écritures de cache, en dollars, additionnés et arrondis à quatre décimales. Chaque coût est `null` si aucune entrée du groupe ne peut être tarifée, sinon la somme des entrées tarifées. Une session est comptée une seule fois, sur sa première ligne d'usage ; une session sans usage ne figure pas dans `facts`. Le projet suit le dossier de la session ou de ses parents, résolu par les projets Hermes, sinon le nom du dossier ou « Sans dossier ». La fenêtre couvre les 371 jours parisiens se terminant aujourd'hui ; les jours sans usage n'ont pas de ligne. `hours_note` décrit l'attribution à l'heure de début de session. Le jour et l'heure sont ceux du début de session, pas de l'appel individuel.
 - `tasks` : toutes les racines de la période, triées par coût décroissant, avec `session_id`, `title`, `profile`, `source`, `model`, `project`, `started_at`, `own_cost_usd`, `subagents_cost_usd`, `subagents`, `total_cost_usd`, `tokens`, `board`, `task_id`.
-- `pistes` : jusqu'à cinq objets `id`, `text`, `value`, `unit`, `link` (`tab` vaut `consommation`, `anchor` vaut `hm-modeles`, `hm-projets` ou `hm-taches`), et éventuellement `filter`. Les pistes `reutilisation-cache`, `cout-par-million` et `simple-haut-de-gamme` portent `{"model": "nom"}` ; `projet-dominant` porte `{"project": "nom"}`. Les autres n'ont pas de filtre. Les seuils figurent au README. Les totaux sont agrégés depuis `facts` pour la période : à ses limites, une heure qui la chevauche est incluse en entier, car les lignes ne conservent pas les minutes des sessions.
+- `pistes` : objets `id`, `text`, `action`, `value`, `unit`, `gain_usd` (ou `null`), `filter`. Les filtres ciblent des unités d'activity : modèle et niveau simple pour `simple-haut-de-gamme`, modèle pour les pistes de cache et coût, projet pour `projet-dominant`, `kind: subagent` pour `sous-agents`. Aucun `link`.
 
 Un coût inconnu est `null`. Les calculs en arrière-plan sont gardés en mémoire 180 s. Une réponse complète en cache n'est pas remplacée par une réponse avec erreurs. `warming` demande une nouvelle lecture après 5 secondes. Les pistes de niveau utilisent le résumé déjà en cache.
 
@@ -96,7 +97,7 @@ Lecture seule. `days` vaut 7 par défaut ; toute autre valeur entière donne HTT
   "generated_at": 1766190000, "warming": false,
   "period": {"days": 7, "start": 1765585200, "end": 1766190000},
   "previous": {"start": 1764980400, "end": 1765585200},
-  "columns": ["kind", "profile", "title", "model", "level", "started_at", "ended_at", "active_s", "tokens", "api_cost_usd", "outcome", "relaunch_s", "waited", "follow_up", "project"],
+  "columns": ["kind", "profile", "title", "model", "level", "started_at", "ended_at", "active_s", "tokens", "api_cost_usd", "outcome", "relaunch_s", "waited", "follow_up", "project", "board", "task_id", "session_id", "tool_calls", "api_calls"],
   "units": [],
   "previous_columns": ["kind", "started_at", "ended_at", "relaunch_s", "waited", "follow_up", "project"],
   "previous_units": [],
@@ -125,20 +126,20 @@ Lecture seule. Mesure le routeur de modèles du plugin `hermes-kanban-manager` :
   "period": {"days": 7, "start": 1765585200, "end": 1766190000},
   "since": 1766100000,
   "runs": 120,
-  "issues": {"reussi": 90, "echec": 6, "attente": 14, "autre": 7, "en_cours": 3},
+  "issues": {"reussi": 90, "echec": 6, "environnement": 0, "attente": 14, "autre": 7, "en_cours": 3},
   "flows": [{"profile_model": "opus", "model": "haiku", "runs": 40,
-             "issues": {"reussi": 30, "echec": 3, "attente": 5, "autre": 1, "en_cours": 1}}],
+             "issues": {"reussi": 30, "echec": 3, "environnement": 0, "attente": 5, "autre": 1, "en_cours": 1}}],
   "saving": {"saving_usd": 210.5, "actual_usd": 300.0, "profile_usd": 510.5, "net_usd": 205.0,
              "runs_priced": 110, "runs_unpriced": 10},
-  "points": [[1766098800, 12.5, 1, 0]],
+  "points": [[1766098800, 12.5, 1, 0, 0]],
   "first_pass": {"ok": 80, "judged": 90},
   "models": [{"model": "haiku", "versions": ["claude-haiku-5-5"], "runs": 40,
-              "issues": {"reussi": 30, "echec": 3, "attente": 5, "autre": 1, "en_cours": 1},
+              "issues": {"reussi": 30, "echec": 3, "environnement": 0, "attente": 5, "autre": 1, "en_cours": 1},
               "first_pass": {"ok": 28, "judged": 31}, "rescued": 2, "rescued_ok": 1,
               "cost_usd": 4.2, "saving_usd": 120.0, "runs_unpriced": 1,
               "failed": [{"board": "atelier", "task_id": "t_1", "title": "Carte", "project": "Atelier",
-                          "profile": "builder", "started_at": 1766100000, "outcome": "blocked",
-                          "detail": "Accès manquant", "decider": "jev", "reason": "haiku p=0.62",
+                          "profile": "builder", "started_at": 1766100000, "outcome": "timed_out",
+                          "detail": "Délai dépassé", "summary": "Délai dépassé", "cause": "modele", "decider": "jev", "reason": "haiku p=0.62",
                           "confidence": 0.62, "rescued_by": "opus", "rescued_ok": true}]}],
   "health": {"deciders": [{"decider": "jev", "runs": 100, "confidence_median": 0.71, "confidence_min": 0.5}],
              "undecided": {"runs": 12, "kept": 9, "fallback": 3},
@@ -155,12 +156,15 @@ Définitions :
 
 - **Run routé** : run commencé dans la période et portant un `model_routed` dont le décideur n'est pas `release` (ce dernier rend seulement la carte à la relecture). Un run compte une fois, avec son dernier événement. `runs` est donc égal à un `count(DISTINCT run_id)` direct sur les boards. `since` est la date du premier `model_routed`, tous boards confondus, ou `null`.
 - **Modèles** : regroupés par famille (`haiku`, `sonnet`, `opus`, `fable`, `omr` pour la passerelle Open Model Router), les versions exactes étant dans `versions`. Le modèle du profil est celui de la configuration actuelle du profil, car l'événement ne le garde pas ; quand le routeur a gardé le modèle du profil, c'est celui de l'événement. Inconnu : `null`.
-- **Issue** : `reussi` (terminé, relecture demandée ou rendue), `echec` (planté, délai dépassé, blocage `capability` ou `transient`), `attente` (blocage `needs_input` : la carte attend Zacaria, ce n'est pas un échec), `en_cours`, `autre` (planifié, dépendance, repris, limite de quota, blocage sans motif enregistré, run jamais lancé). Seuls `reussi` et `echec` sont jugés.
+- **Issue** : `reussi`, `echec` (attribué au modèle), `environnement` (accès, outil, hôte ou fournisseur), `attente`, `autre` (non jugé), `en_cours`. Seuls `reussi` et `echec` sont jugés ; un blocage capability/transient est environnement sauf limite propre au modèle. Une cause inconnue reste non jugée.
 - **Réussite au premier passage** : pour chaque carte, son premier run jugé, attribué au modèle de ce run. Une relecture demandée puis suivie de corrections demandées compte comme un échec du premier passage.
 - **Rattrapage** : run en échec suivi, avant toute réussite de la carte, d'un run sur une famille plus forte (`haiku` < `sonnet` = `omr` < `opus` < `fable`). `rescued_ok` : cette relance a réussi.
 - **Économie** (estimation) : prix des mêmes tokens au tarif du modèle du profil, moins le coût réel du run ; zéro quand la famille est la même, négatif quand le routeur a choisi plus cher. `net_usd` retire l'économie des runs rattrapés et leur coût, puisque le travail a été refait. Un run sans session liée ou sans tarif connu (`omr/economy`) n'entre pas dans les sommes et compte dans `runs_unpriced`. Les sous-agents lancés par le run ne sont pas compris. Sommes `null` si aucun run n'est chiffré.
-- `points` : `[début de tranche, économie cumulée, échecs cumulés, rattrapages cumulés]`, par heure pour un jour, par jour de Paris sinon.
+- `points` : `[début de tranche, économie cumulée, échecs du modèle cumulés, rattrapages cumulés, blocages environnement cumulés]`, par heure pour un jour, par jour de Paris sinon.
 - **Santé** : `undecided` compte les runs où aucun décideur n'a répondu : `fallback` (repli Sonnet) ou `kept` (modèle du profil gardé). `cause` vaut `confiance` (réponse sous le seuil), `transport`, `delai`, `reponse` (réponse invalide) ou `autre`.
 - **Avant/après** : `after` = runs routés de la période, `before` = runs des mêmes profils pendant la même durée juste avant `since`, à niveau égal (règle des six points). `cost_usd` est le coût moyen des runs chiffrés. Il n'y a pas de groupe témoin.
 
 Une mesure absente vaut `null`, jamais 0. Cache de 180 secondes, `warming` comme pour `insights`.
+- `models[].failed` inclut les échecs modèle et environnement, avec `cause`, `summary` français court et `detail` brut. Pour un blocage, `summary` reprend le motif (200 caractères maximum).
+- `matrix` regroupe tous les runs Kanban de la période, routés ou non, par `level` et famille `model` : `versions`, `runs`, `ok`, `judged`, `environment`, `cost_usd` (moyenne des runs chiffrés ou null), `cost_total_usd`, `runs_priced`.
+- `verdicts` contient un objet par niveau : `level`, `model`, `ok`, `judged`, `cost_usd`, `compared` (modèle, ok, judged, cost_usd ou null), `reason`. Les candidats ont au moins `min_judged: 20` jugés et un coût connu ; parmi ceux à cinq points de la meilleure réussite, le moins cher gagne. `reason` vaut `moins_cher`, `seul_mesure` ou `donnees_minces` (aucun candidat, modèle null). La comparaison utilise le candidat au coût total le plus élevé si différent.

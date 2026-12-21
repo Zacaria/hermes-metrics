@@ -67,7 +67,7 @@ def thresholds(root):
 
 def empty(days, root):
     now = time.time()
-    return {'generated_at': now, 'warming': True, 'period': {'days': days, 'start': now-days*86400, 'end': now}, 'thresholds': thresholds(root),
+    return {'contract': '0.7.0', 'generated_at': now, 'warming': True, 'period': {'days': days, 'start': now-days*86400, 'end': now}, 'thresholds': thresholds(root),
             'overview': {'tokens': {'value': None, 'previous': None, **{k: None for k in BUCKETS}}, 'api_cost_usd': {'value': None, 'previous': None, 'included_share': None}, 'units': {'value': None, 'previous': None}, 'sans_toi': {'pct': None, 'numerateur': None, 'denominateur': None}, 'tokens_per_card': {'value': None, 'cards': None}},
             'series': {'bucket': 'day', 'models': [], 'points': [], 'note': 'Détail horaire disponible depuis l’installation du plugin.'}, 'models': [], 'levels': {'matrix': [], 'flags': []}, 'levels_total': dict.fromkeys(LEVEL_ORDER, 0), 'projects': [], 'units': [], 'waiting': {'open': [], 'blocked_cards': None, 'median_response_s': None, 'resolved_count': None, 'recorded_since': None}, 'errors': []}
 
@@ -133,9 +133,10 @@ def build_levels(units, total_cost):
     for u in units:
         if not u['level'] or not u['model']:
             continue
-        x = matrix.setdefault((u['level'], u['model']), {'level': u['level'], 'model': u['model'], 'units': 0, 'tokens': None, 'api_cost_usd': None, 'failed': 0})
+        x = matrix.setdefault((u['level'], u['model']), {'level': u['level'], 'model': u['model'], 'units': 0, 'tokens': None, 'api_cost_usd': None, 'failed': 0, 'judged': 0})
         x['units'] += 1
         x['failed'] += u['outcome'] == 'echec'
+        x['judged'] += u['outcome'] in ('ok', 'echec')
         if u['tokens'] is not None:
             x['tokens'] = (x['tokens'] or 0) + u['tokens']
         if u['api_cost_usd'] is not None:
@@ -143,7 +144,8 @@ def build_levels(units, total_cost):
     rows = sorted(matrix.values(), key=lambda x: (LEVEL_ORDER.get(x['level'], 3), -(x['api_cost_usd'] or 0)))
     flags = []
     for x in rows:
-        x['failure_rate'] = x.pop('failed') / x['units']
+        failed = x.pop('failed'); judged = x.pop('judged')
+        x['failure_rate'] = failed / judged if judged else None
         if x['level'] == 'simple' and any(v in x['model'].lower() for v in HIGH_END):
             share = x['api_cost_usd'] / total_cost if total_cost and x['api_cost_usd'] is not None else None
             flags.append({k: x[k] for k in ('model', 'level', 'units', 'api_cost_usd')} | {'share_of_spend': share})
@@ -179,8 +181,14 @@ def calculate(days, root=None, _capture=None):
             today = dt.datetime.fromtimestamp(now, PARIS).date()
             history = dt.datetime.combine(today-dt.timedelta(days=370), dt.time(), PARIS).timestamp()
             rows, usage = read_base(path, min(previous, history), now)
+            try: sub_titles = hm_core.subagent_titles(path)
+            except sqlite3.Error: sub_titles = {}
             for r in rows:
-                s = dict(r); s['model'] = model_name(s.get('model')) if s.get('model') else None; s['_path'] = path; s['profile'] = profile; all_sessions[(str(path), s['id'])] = s
+                s = dict(r)
+                if s.get('source') == 'subagent':
+                    message, end = sub_titles.get(s['id'], (None, None))
+                    s['title'] = hm_core.subagent_title(s.get('title'), message); s['_subagent_end'] = end
+                s['model'] = model_name(s.get('model')) if s.get('model') else None; s['_path'] = path; s['profile'] = profile; all_sessions[(str(path), s['id'])] = s
                 if s['started_at'] >= previous: sessions.append(s)
             for r0 in usage:
                 r = dict(r0)
@@ -243,13 +251,20 @@ def calculate(days, root=None, _capture=None):
             with ro(path) as db:
                 blocked += db.execute("SELECT count(*) FROM tasks WHERE status='blocked'").fetchone()[0]
                 runs = db.execute('SELECT r.*, t.title, t.workspace_path FROM task_runs r JOIN tasks t ON t.id=r.task_id WHERE r.started_at>=? AND r.started_at<?', (previous, now)).fetchall()
+                blocks = {}
+                try:
+                    for event in db.execute("SELECT run_id,payload FROM task_events WHERE kind IN ('blocked','block_loop_detected') ORDER BY id"):
+                        try: blocks[event['run_id']] = json.loads(event['payload'] or '{}')
+                        except (ValueError, TypeError): pass
+                except sqlite3.OperationalError: pass
                 for r0 in runs:
                     r = dict(r0); run = {**r, 'cwd': r['workspace_path']}
                     # A quota wall or an operator reclaim is not work by the model: the card is requeued and runs again.
                     if (r['outcome'] or r['status']) in ('rate_limited', 'reclaimed'): continue
                     candidates = by_profile.get(r['profile'], [])
                     match = link_kanban_session(run, candidates)
-                    out = r['outcome'] or r['status']; outcome = 'en_cours' if out == 'running' else 'ok' if out in ('completed','done','review_requested','blocked','scheduled','changes_requested') else 'echec'
+                    outcome = hm_core.issue(r, blocks.get(r['id'], {}), match)
+                    if outcome == 'reussi': outcome = 'ok'
                     u = make_unit('kanban', f"run:{path.parent.name}:{r['id']}", match, r['started_at'], outcome, path.parent.name, r['task_id'], r['title']); u['profile'] = r['profile']; u['project'] = u['project'] if match else hm_core.project_name(r['workspace_path'], projects_found); units.append(u)
         except Exception:
             errors.append('Base Kanban illisible : '+str(path))
@@ -326,7 +341,7 @@ def get_cached(days):
                 row=c.execute('SELECT ts,data FROM summaries WHERE days=?',(days,)).fetchone()
                 if row:
                     cached=json.loads(row[1]); stale=time.time()-row[0]>180
-                    if 'projects' not in cached or 'levels_total' not in cached or any('hermes_project' not in p for p in cached['projects']):
+                    if cached.get('contract') != '0.7.0' or 'projects' not in cached or 'levels_total' not in cached or any('hermes_project' not in p for p in cached['projects']):
                         cached = None; stale = True
     except Exception:
         pass

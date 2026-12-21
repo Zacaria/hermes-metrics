@@ -141,12 +141,13 @@ def calculate(days, root=None):
     result['tasks'].sort(key=lambda t:-(t['total_cost_usd'] or 0))
     all_tasks=result['tasks']
     piste=[]
-    def emit(id,text,value,unit,anchor,impact,filter=None):
-        item={'id':id,'text':text,'value':value,'unit':unit,'link':{'tab':'consommation','anchor':'hm-'+anchor}}
-        if filter: item['filter']=filter
-        piste.append((impact,item))
+    def emit(id, text, value, unit, anchor, impact, filter=None):
+        actions = {'ecritures-cache': 'Réduis les écritures de cache de ce modèle.', 'reutilisation-cache': 'Réutilise davantage le contexte déjà en cache.', 'cout-par-million': 'Examine les tâches dont le coût par million augmente.', 'projet-dominant': 'Examine les tâches les plus coûteuses de ce projet.', 'sous-agents': 'Examine le coût des sous-agents avant de les lancer.', 'simple-haut-de-gamme': 'Essaie un modèle moins coûteux pour ces tâches simples.'}
+        piste.append((impact, {'id': id, 'text': text, 'action': actions[id], 'value': value, 'unit': unit, 'gain_usd': impact if id == 'simple-haut-de-gamme' else None, 'filter': filter or {}}))
     write=sum(m['cost_cache_write_usd'] or 0 for m in models)
-    if total and write/total>=.2: emit('ecritures-cache',f'Écritures de cache : {fr_pct(write/total)} du coût ({fr_money(write)})',write,'$','modeles',write)
+    if total and write/total>=.2 and models:
+        top = max(models, key=lambda m: m['tokens']['cache_write'])
+        emit('ecritures-cache', f"Écritures de cache : {top['model']} contribue le plus ({fr_money(write)} au total)", write, '$', 'modeles', write, {'model': top['model']})
     for m in models:
         cost=m['api_cost_usd']; reuse=m['cache_reuse']
         if total and cost is not None and cost/total>=.05 and reuse is not None and reuse<.9:
@@ -161,7 +162,7 @@ def calculate(days, root=None):
         p=ps[0]; emit('projet-dominant',f"{p['project']} : {fr_pct(p['share'])} du coût ({fr_money(p['api_cost_usd'])})",p['api_cost_usd'],'$','projets',p['api_cost_usd'],{'project':p['project']})
     dominant=[t for t in all_tasks if t['subagents_cost_usd'] is not None and t['own_cost_usd'] is not None and t['subagents_cost_usd']>t['own_cost_usd']]
     sub=sum(t['subagents_cost_usd'] for t in dominant)
-    if total and sub/total>=.1: emit('sous-agents',f'{len(dominant)} tâches coûtent surtout en sous-agents : {fr_money(sub)}',sub,'$','taches',sub)
+    if total and sub/total>=.1: emit('sous-agents',f'{len(dominant)} tâches coûtent surtout en sous-agents : {fr_money(sub)}',sub,'$','taches',sub,{'kind':'subagent'})
     # Use the already calculated summary; never scan messages during an insights request.
     try:
         import json
@@ -174,7 +175,7 @@ def calculate(days, root=None):
                 cost=m['api_cost_usd']; simple=flag.get('api_cost_usd'); target=cheaper_model(m['model']); alt=core.price_usage(target,providers.get(m['model']),m['_mix'])['api_equivalent_usd']
                 if cost and simple is not None and alt is not None:
                     saving=simple*(1-alt/cost)
-                    if saving>=1: emit('simple-haut-de-gamme',f"{fr_int(flag['units'])} tâches simples sur {m['model']} : {fr_money(simple)}, environ {fr_money(simple-saving)} sur {target}",saving,'$','modeles',saving,{'model':m['model']})
+                    if saving>=1: emit('simple-haut-de-gamme',f"{fr_int(flag['units'])} tâches simples sur {m['model']} : {fr_money(simple)}, environ {fr_money(simple-saving)} sur {target}",saving,'$','modeles',saving,{'model':m['model'], 'level':'simple'})
     except Exception:
         pass
     if core.PRICING_ERRORS and summary.PRICING_ERROR not in errors: errors.append(summary.PRICING_ERROR)

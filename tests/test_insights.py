@@ -24,7 +24,7 @@ def test_insights_contract(tmp_path, monkeypatch):
     assert all(facts['projects'][r['project']]=='drive' for r in rows)
     assert result['tasks'][0]['subagents']==1 and result['tasks'][0]['total_cost_usd']>result['tasks'][0]['own_cost_usd']
     assert not {'models','projects','calendar','hours','calendar_start'} & result.keys()
-    assert any(p['id']=='ecritures-cache' and p['link']['anchor']=='hm-modeles' for p in result['pistes'])
+    assert any(p['id']=='ecritures-cache' and 'link' not in p and p['action'] and p['filter'].get('model')=='claude-opus-5-5' for p in result['pistes'])
     assert any(p['id']=='reutilisation-cache' and p['filter']=={'model':'claude-opus-5-5'} for p in result['pistes'])
     assert any(p['id']=='projet-dominant' and p['filter']=={'project':'drive'} for p in result['pistes'])
     assert hm_core.project_name('/home/hermes/repos/xyz/foo')=='xyz'
@@ -42,7 +42,7 @@ def test_insights_contract(tmp_path, monkeypatch):
     with hm_summary.cache(tmp_path) as db:
         db.execute('INSERT OR REPLACE INTO summaries VALUES (?,?,?)', (7, now, hm_summary.json.dumps({'levels': {'flags': [{'model':'claude-opus-5-5','units':2,'api_cost_usd':100}]}})))
     with_summary=hm_insights.calculate(7,tmp_path)
-    assert any(p['id']=='simple-haut-de-gamme' and p['filter']=={'model':'claude-opus-5-5'} and p['link']['anchor']=='hm-modeles' for p in with_summary['pistes'])
+    assert any(p['id']=='simple-haut-de-gamme' and p['filter']=={'model':'claude-opus-5-5', 'level':'simple'} and 'link' not in p for p in with_summary['pistes'])
     with hm_summary.cache(tmp_path) as db:
         db.execute('UPDATE summaries SET data=? WHERE days=7', (hm_summary.json.dumps({'levels': {'flags': [{'model':'claude-opus-5-5','units':2,'api_cost_usd':0.01}]}}),))
     assert not any(p['id']=='simple-haut-de-gamme' for p in hm_insights.calculate(7,tmp_path)['pistes'])

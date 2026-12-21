@@ -13,7 +13,7 @@ try:
 except ImportError:
     import hm_summary as summary
 
-COLUMNS = ['kind', 'profile', 'title', 'model', 'level', 'started_at', 'ended_at', 'active_s', 'tokens', 'api_cost_usd', 'outcome', 'relaunch_s', 'waited', 'follow_up', 'project']
+COLUMNS = ['kind', 'profile', 'title', 'model', 'level', 'started_at', 'ended_at', 'active_s', 'tokens', 'api_cost_usd', 'outcome', 'relaunch_s', 'waited', 'follow_up', 'project', 'board', 'task_id', 'session_id', 'tool_calls', 'api_calls']
 # The previous period only feeds the trend comparison, so it carries the timing fields alone.
 PREVIOUS_COLUMNS = ['kind', 'started_at', 'ended_at', 'relaunch_s', 'waited', 'follow_up', 'project']
 # One row per Kanban card closed in the period: delivered (completed) or abandoned (archived without completing).
@@ -124,13 +124,7 @@ def calculate(days, root=None):
                 except Exception:
                     result['errors'].append('Messages de session illisibles : '+s['id'])
             elif s.get('source') == 'subagent':
-                end = s.get('ended_at')
-                if end is None:
-                    try:
-                        with summary.ro(s['_path']) as db:
-                            end = db.execute("SELECT max(timestamp) FROM messages WHERE session_id=? AND role IN ('assistant','tool')", (s['id'],)).fetchone()[0]
-                    except Exception:
-                        result['errors'].append('Messages de session illisibles : '+s['id'])
+                end = s.get('ended_at') or s.get('_subagent_end')
                 details['session:'+s['id']] = (end, None, None, None)
     finally:
         c.close()
@@ -188,7 +182,7 @@ def get_cached(days):
             row = c.execute('SELECT ts,data FROM activities WHERE days=?', (days,)).fetchone()
             if row:
                 cached = json.loads(row[1]); stale = time.time()-row[0] > 180
-                if 'project' not in cached.get('columns', []) or 'project' not in cached.get('previous_columns', []) or 'project' not in cached.get('cards', {}).get('columns', []):
+                if 'api_calls' not in cached.get('columns', []) or 'project' not in cached.get('columns', []) or 'project' not in cached.get('previous_columns', []) or 'project' not in cached.get('cards', {}).get('columns', []):
                     cached = None; stale = True
     except (sqlite3.Error, OSError, ValueError):
         pass
@@ -205,7 +199,7 @@ def get_cached(days):
                             current = c.execute('SELECT data FROM activities WHERE days=?', (days,)).fetchone()
                             if current and value['errors']:
                                 old = json.loads(current[0])
-                                if not old.get('errors') and 'project' in old.get('columns', []) and 'project' in old.get('previous_columns', []) and 'project' in old.get('cards', {}).get('columns', []):
+                                if not old.get('errors') and 'api_calls' in old.get('columns', []) and 'project' in old.get('columns', []) and 'project' in old.get('previous_columns', []) and 'project' in old.get('cards', {}).get('columns', []):
                                     return
                             c.execute('INSERT OR REPLACE INTO activities VALUES (?,?,?)', (days,time.time(),json.dumps(value)))
                     except Exception:

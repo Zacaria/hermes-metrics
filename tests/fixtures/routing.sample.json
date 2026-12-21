@@ -11,9 +11,10 @@
   "runs": 12,
   "issues": {
     "reussi": 7,
-    "echec": 2,
+    "echec": 1,
+    "environnement": 2,
     "attente": 1,
-    "autre": 1,
+    "autre": 0,
     "en_cours": 1
   },
   "flows": [
@@ -26,7 +27,8 @@
         "echec": 1,
         "attente": 1,
         "autre": 0,
-        "en_cours": 0
+        "en_cours": 0,
+        "environnement": 0
       }
     },
     {
@@ -35,10 +37,11 @@
       "runs": 3,
       "issues": {
         "reussi": 1,
-        "echec": 1,
+        "echec": 0,
         "attente": 0,
         "autre": 1,
-        "en_cours": 0
+        "en_cours": 0,
+        "environnement": 1
       }
     },
     {
@@ -46,11 +49,12 @@
       "model": "opus",
       "runs": 3,
       "issues": {
-        "reussi": 2,
+        "reussi": 1,
         "echec": 0,
         "attente": 0,
         "autre": 0,
-        "en_cours": 1
+        "en_cours": 1,
+        "environnement": 1
       }
     }
   ],
@@ -67,19 +71,22 @@
       1765758000,
       -1,
       1,
+      0,
       0
     ],
     [
       1765844400,
       3,
       2,
+      1,
       1
     ],
     [
       1765930800,
       8,
       2,
-      1
+      1,
+      2
     ]
   ],
   "first_pass": {
@@ -98,7 +105,8 @@
         "echec": 1,
         "attente": 1,
         "autre": 0,
-        "en_cours": 0
+        "en_cours": 0,
+        "environnement": 0
       },
       "first_pass": {
         "ok": 4,
@@ -117,13 +125,15 @@
           "project": "fiction-boreale",
           "profile": "builder",
           "started_at": 1765844400,
-          "outcome": "blocked",
-          "detail": "Plan incomplet",
+          "outcome": "crashed",
+          "detail": "Iteration budget exhausted (500/500)",
           "decider": "jev",
           "reason": "La tâche semblait simple",
           "confidence": 0.7,
           "rescued_by": "opus",
-          "rescued_ok": true
+          "rescued_ok": true,
+          "cause": "modele",
+          "summary": "Budget d’itérations épuisé"
         }
       ]
     },
@@ -135,10 +145,11 @@
       "runs": 3,
       "issues": {
         "reussi": 1,
-        "echec": 1,
+        "echec": 0,
         "attente": 0,
         "autre": 1,
-        "en_cours": 0
+        "en_cours": 0,
+        "environnement": 1
       },
       "first_pass": {
         "ok": 1,
@@ -149,7 +160,25 @@
       "cost_usd": null,
       "saving_usd": null,
       "runs_unpriced": 3,
-      "failed": []
+      "failed": [
+        {
+          "board": "fiction-boreale",
+          "task_id": "t_fiction",
+          "title": "Construire une lanterne",
+          "project": "fiction-boreale",
+          "profile": "builder",
+          "started_at": 1765844400,
+          "outcome": "blocked",
+          "detail": "Clé API absente",
+          "summary": "Clé API absente",
+          "cause": "environnement",
+          "decider": "jev",
+          "reason": "Tâche simple",
+          "confidence": 0.7,
+          "rescued_by": null,
+          "rescued_ok": null
+        }
+      ]
     },
     {
       "model": "opus",
@@ -158,11 +187,12 @@
       ],
       "runs": 3,
       "issues": {
-        "reussi": 2,
+        "reussi": 1,
         "echec": 0,
         "attente": 0,
         "autre": 0,
-        "en_cours": 1
+        "en_cours": 1,
+        "environnement": 1
       },
       "first_pass": {
         "ok": 2,
@@ -173,7 +203,25 @@
       "cost_usd": 8,
       "saving_usd": -1,
       "runs_unpriced": 0,
-      "failed": []
+      "failed": [
+        {
+          "board": "fiction-luciole",
+          "task_id": "t_fiction",
+          "title": "Construire une vue",
+          "project": "fiction-luciole",
+          "profile": "builder",
+          "started_at": 1765844400,
+          "outcome": "crashed",
+          "detail": "Operation interrupted",
+          "summary": "Processus interrompu par l’hôte",
+          "cause": "environnement",
+          "decider": "jev",
+          "reason": "Tâche complexe",
+          "confidence": 0.7,
+          "rescued_by": null,
+          "rescued_ok": null
+        }
+      ]
     }
   ],
   "health": {
@@ -237,5 +285,210 @@
       "before": 0,
       "after": 0
     }
-  }
+  },
+  "matrix": [
+    {
+      "level": "simple",
+      "model": "haiku",
+      "versions": [
+        "fiction-haiku-v1"
+      ],
+      "runs": 26,
+      "ok": 24,
+      "judged": 25,
+      "environment": 1,
+      "cost_usd": 0.1,
+      "cost_total_usd": 2.6,
+      "runs_priced": 26
+    },
+    {
+      "level": "simple",
+      "model": "sonnet",
+      "versions": [
+        "fiction-sonnet-v1"
+      ],
+      "runs": 6,
+      "ok": 4,
+      "judged": 5,
+      "environment": 1,
+      "cost_usd": 0.5,
+      "cost_total_usd": 3.0,
+      "runs_priced": 6
+    },
+    {
+      "level": "simple",
+      "model": "opus",
+      "versions": [
+        "fiction-opus-v1"
+      ],
+      "runs": 26,
+      "ok": 24,
+      "judged": 25,
+      "environment": 1,
+      "cost_usd": 2.0,
+      "cost_total_usd": 52.0,
+      "runs_priced": 26
+    },
+    {
+      "level": "simple",
+      "model": "omr",
+      "versions": [
+        "fiction-omr-v1"
+      ],
+      "runs": 6,
+      "ok": 4,
+      "judged": 5,
+      "environment": 1,
+      "cost_usd": null,
+      "cost_total_usd": null,
+      "runs_priced": 0
+    },
+    {
+      "level": "moyenne",
+      "model": "haiku",
+      "versions": [
+        "fiction-haiku-v1"
+      ],
+      "runs": 6,
+      "ok": 4,
+      "judged": 5,
+      "environment": 1,
+      "cost_usd": 0.1,
+      "cost_total_usd": 0.6,
+      "runs_priced": 6
+    },
+    {
+      "level": "moyenne",
+      "model": "sonnet",
+      "versions": [
+        "fiction-sonnet-v1"
+      ],
+      "runs": 26,
+      "ok": 24,
+      "judged": 25,
+      "environment": 1,
+      "cost_usd": 0.5,
+      "cost_total_usd": 13.0,
+      "runs_priced": 26
+    },
+    {
+      "level": "moyenne",
+      "model": "opus",
+      "versions": [
+        "fiction-opus-v1"
+      ],
+      "runs": 6,
+      "ok": 4,
+      "judged": 5,
+      "environment": 1,
+      "cost_usd": 2.0,
+      "cost_total_usd": 12.0,
+      "runs_priced": 6
+    },
+    {
+      "level": "moyenne",
+      "model": "omr",
+      "versions": [
+        "fiction-omr-v1"
+      ],
+      "runs": 6,
+      "ok": 4,
+      "judged": 5,
+      "environment": 1,
+      "cost_usd": null,
+      "cost_total_usd": null,
+      "runs_priced": 0
+    },
+    {
+      "level": "complexe",
+      "model": "haiku",
+      "versions": [
+        "fiction-haiku-v1"
+      ],
+      "runs": 6,
+      "ok": 4,
+      "judged": 5,
+      "environment": 1,
+      "cost_usd": 0.1,
+      "cost_total_usd": 0.6,
+      "runs_priced": 6
+    },
+    {
+      "level": "complexe",
+      "model": "sonnet",
+      "versions": [
+        "fiction-sonnet-v1"
+      ],
+      "runs": 6,
+      "ok": 4,
+      "judged": 5,
+      "environment": 1,
+      "cost_usd": 0.5,
+      "cost_total_usd": 3.0,
+      "runs_priced": 6
+    },
+    {
+      "level": "complexe",
+      "model": "opus",
+      "versions": [
+        "fiction-opus-v1"
+      ],
+      "runs": 6,
+      "ok": 4,
+      "judged": 5,
+      "environment": 1,
+      "cost_usd": 2.0,
+      "cost_total_usd": 12.0,
+      "runs_priced": 6
+    },
+    {
+      "level": "complexe",
+      "model": "omr",
+      "versions": [
+        "fiction-omr-v1"
+      ],
+      "runs": 6,
+      "ok": 4,
+      "judged": 5,
+      "environment": 1,
+      "cost_usd": null,
+      "cost_total_usd": null,
+      "runs_priced": 0
+    }
+  ],
+  "verdicts": [
+    {
+      "level": "simple",
+      "model": "haiku",
+      "ok": 24,
+      "judged": 25,
+      "cost_usd": 0.1,
+      "compared": {
+        "model": "opus",
+        "ok": 24,
+        "judged": 25,
+        "cost_usd": 2.0
+      },
+      "reason": "moins_cher"
+    },
+    {
+      "level": "moyenne",
+      "model": "sonnet",
+      "ok": 24,
+      "judged": 25,
+      "cost_usd": 0.5,
+      "compared": null,
+      "reason": "seul_mesure"
+    },
+    {
+      "level": "complexe",
+      "model": null,
+      "ok": 0,
+      "judged": 0,
+      "cost_usd": null,
+      "compared": null,
+      "reason": "donnees_minces"
+    }
+  ],
+  "min_judged": 20
 }

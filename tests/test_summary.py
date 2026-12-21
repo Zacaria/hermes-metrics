@@ -32,11 +32,11 @@ def test_aggregation_real_schema_and_turn_cache(tmp_path, monkeypatch):
     a = summary.calculate(7, tmp_path)
     kanban = [u for u in a['units'] if u['kind']=='kanban']
     assert len(kanban) == 2, 'a quota-wall run is not a unit of work'
-    assert sorted(u['outcome'] for u in kanban) == ['echec', 'ok']
+    assert sorted(u['outcome'] for u in kanban) == ['autre', 'autre']
     assert a['models'][0]['billing'] == 'inclus'
     assert 0 < a['models'][0]['api_cost_usd'] < 999999
-    run = next(u for u in kanban if u['outcome']=='ok')
-    assert run['session_id']=='s' and run['outcome']=='ok'
+    run = next(u for u in kanban if u['session_id']=='s')
+    assert run['session_id']=='s' and run['outcome']=='autre'
     assert any(u['kind']=='main' and u['outcome']=='echec' for u in a['units'])
     assert a['waiting']['blocked_cards']==1
     assert a['waiting']['median_response_s'] is None

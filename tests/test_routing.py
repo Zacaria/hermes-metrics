@@ -44,7 +44,7 @@ def test_routed_outcomes_savings_rescue_and_health(tmp_path, monkeypatch):
         for sql in schema('/home/hermes/.hermes/kanban/boards/self-improvement/kanban.db', ['tasks', 'task_runs', 'task_events']): db.execute(sql)
         db.execute("INSERT INTO tasks(id,title,status,created_at,workspace_path) VALUES ('prior','Prior','done',?,'/fiction/before')", (now-2*86400,))
         db.execute("INSERT INTO task_runs(task_id,profile,status,outcome,started_at,ended_at) VALUES ('prior','default','completed','completed',?,?)", (now-2*86400,now-2*86400+30))
-        for i, (model, status, decider, reason) in enumerate((('haiku','crashed','jev','haiku p=0.62'),('opus','completed','jev','opus p=0.7'),('sonnet','blocked','none','fallback sonnet: imajev: OSError transport_failed; jev: haiku p=0.49 below 0.5'),('omr/economy','completed','jev','sonnet p=0.8'),('opus','completed','none','profile model kept (sensitive card): jev: Timeout'))):
+        for i, (model, status, decider, reason) in enumerate((('haiku','timed_out','jev','haiku p=0.62'),('opus','completed','jev','opus p=0.7'),('sonnet','blocked','none','fallback sonnet: imajev: OSError transport_failed; jev: haiku p=0.49 below 0.5'),('omr/economy','completed','jev','sonnet p=0.8'),('opus','completed','none','profile model kept (sensitive card): jev: Timeout'))):
             task = 'a' if i < 2 else f't{i}'; ts = now - 1000 + i*100
             db.execute('INSERT OR IGNORE INTO tasks(id,title,status,created_at,workspace_path) VALUES (?, ?,\'done\',?,?)', (task,task,ts,f'/fiction/{i}'))
             cur = db.execute('INSERT INTO task_runs(task_id,profile,status,outcome,started_at,ended_at) VALUES (?,\'default\',?,?,?,?)', (task,status,status,ts,ts+30))
@@ -54,7 +54,7 @@ def test_routed_outcomes_savings_rescue_and_health(tmp_path, monkeypatch):
         expected = db.execute("SELECT count(DISTINCT run_id) FROM task_events WHERE kind='model_routed'").fetchone()[0]
     result = routing.calculate(7, tmp_path)
     assert result['runs'] == expected == 5
-    assert result['issues'] == {'reussi': 3, 'echec': 1, 'attente': 1, 'autre': 0, 'en_cours': 0}
+    assert result['issues'] == {'reussi': 3, 'echec': 1, 'environnement': 0, 'attente': 1, 'autre': 0, 'en_cours': 0}
     assert result['health']['undecided'] == {'runs': 2, 'kept': 1, 'fallback': 1}
     assert {(x['decider'],x['cause']) for x in result['health']['errors']} == {('imajev','transport'),('jev','confiance'),('jev','delai')}
     assert result['saving']['runs_unpriced'] >= 1
@@ -82,18 +82,16 @@ def test_routed_outcomes_savings_rescue_and_health(tmp_path, monkeypatch):
 
 
 def test_issue_mappings_and_error_cause_privacy():
-    from dashboard import hm_routing as r
+    from dashboard import hm_routing as r, hm_core as core
     for status in ('completed', 'done', 'review_requested', 'changes_requested'):
-        assert r.issue({'outcome': status}, {}, None) == 'reussi'
-    for status in ('crashed', 'timed_out'):
-        assert r.issue({'outcome': status}, {}, None) == 'echec'
-    for status in ('gave_up', 'spawn_failed'):
-        assert r.issue({'outcome': status}, {}, None) == 'autre'
-        assert r.issue({'outcome': status}, {}, {'id': 'session'}) == 'echec'
-    for kind, expected in [('needs_input','attente'), ('transient','echec'), ('capability','echec'), ('unknown','autre')]:
-        assert r.issue({'outcome':'blocked'}, {'kind':kind}, None) == expected
-    assert r.issue({'status':'running'}, {}, None) == 'en_cours'
-    assert r.issue({'status':'rate_limited'}, {}, None) == 'autre'
+        assert core.issue({'outcome': status}, {}, None) == 'reussi'
+    from dashboard import hm_core as core
+    assert core.issue({'outcome': 'crashed'}, {}, None) == 'autre'
+    assert core.issue({'outcome': 'timed_out'}, {}, None) == 'echec'
+    for kind, expected in [('needs_input','attente'), ('transient','environnement'), ('capability','environnement'), ('unknown','autre')]:
+        assert core.issue({'outcome':'blocked'}, {'kind':kind}, None) == expected
+    assert core.issue({'status':'running'}, {}, None) == 'en_cours'
+    assert core.issue({'status':'rate_limited'}, {}, None) == 'autre'
     assert r.error_causes({'errors':['jev: invalid_answer', 'imajev: command: x; y', 'other: ignored']}) == {('jev','reponse'), ('imajev','autre')}
 
 

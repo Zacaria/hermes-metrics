@@ -32,8 +32,32 @@
       "Sans dossier"
     ],
     "rows": [
-      [1765062000, 9, 0, 0, 100000, 10000, 100000, 0, 2.0, 0, 1],
-      [1765407600, 14, 1, 1, 50000, 10000, 50000, 0, 1.0, 0, 1],
+      [
+        1765062000,
+        9,
+        0,
+        0,
+        100000,
+        10000,
+        100000,
+        0,
+        2.0,
+        0,
+        1
+      ],
+      [
+        1765407600,
+        14,
+        1,
+        1,
+        50000,
+        10000,
+        50000,
+        0,
+        1.0,
+        0,
+        1
+      ],
       [
         1765666800,
         9,
@@ -139,39 +163,33 @@
       "text": "claude-opus-5-5 ne relit que 61 % de son contexte depuis le cache",
       "value": 0.61,
       "unit": "%",
-      "link": {
-        "tab": "consommation",
-        "anchor": "hm-modeles"
-      },
       "filter": {
         "model": "claude-opus-5-5"
-      }
+      },
+      "action": "Examiner les tâches concernées et ajuster leur utilisation.",
+      "gain_usd": null
     },
     {
       "id": "reutilisation-cache",
       "text": "claude-sonnet-5-5 ne relit que 61 % de son contexte depuis le cache",
       "value": 0.61,
       "unit": "%",
-      "link": {
-        "tab": "consommation",
-        "anchor": "hm-modeles"
-      },
       "filter": {
         "model": "claude-sonnet-5-5"
-      }
+      },
+      "action": "Examiner les tâches concernées et ajuster leur utilisation.",
+      "gain_usd": null
     },
     {
       "id": "projet-dominant",
       "text": "fiction-luciole : projet dominant",
       "value": 4.0,
       "unit": "$",
-      "link": {
-        "tab": "consommation",
-        "anchor": "hm-projets"
-      },
       "filter": {
         "project": "fiction-luciole"
-      }
+      },
+      "action": "Examiner les tâches concernées et ajuster leur utilisation.",
+      "gain_usd": null
     }
   ]
 }

@@ -15,6 +15,60 @@ logger = logging.getLogger(__name__)
 DEFAULT_THRESHOLDS = {'tools_low': 15, 'tools_high': 60, 'minutes_low': 5, 'minutes_high': 20, 'calls_low': 20, 'calls_high': 80}
 
 
+def failure_cause(run, block, session):
+    out = run.get('outcome') or run.get('status')
+    text = ' '.join(str(x or '') for x in (block.get('reason'), run.get('error'), (session or {}).get('end_reason'))).lower()
+    model_limit = re.search(r'context.{0,30}(?:limit|exceed|capacity|exhaust)|(?:limit|limite|budget).{0,35}(?:context|contexte|capacit|iteration|itération)|(?:context|contexte|capacit).{0,30}(?:limit|limite)|budget exhausted', text)
+    if out == 'timed_out':
+        return 'modele'
+    if out == 'blocked' and block.get('kind') in ('capability', 'transient'):
+        return 'modele' if model_limit else 'environnement'
+    if out == 'crashed':
+        if model_limit or any(x in text for x in ('protocol violation', 'without calling kanban_complete', 'budget exhausted')):
+            return 'modele'
+        if any(x in text for x in ('managed worker lost', 'owner admission settled', 'exited with code 130', 'operation interrupted', 'kanban owner refused', 'gateway', 'service_identity_unverified', 'eoferror', 'modulenotfounderror', 'unknown skill', "couldn't start the model connection", 'invalid_params', 'rejected this request as malformed', 'not alive', "couldn't save this conversation")):
+            return 'environnement'
+    if out in ('gave_up', 'spawn_failed') and any(x in text for x in ('worktree', 'git', 'repository', 'repo', 'spawn', 'launch', 'start')):
+        return 'environnement'
+    return None
+
+
+def issue(run, block, session):
+    out = run.get('outcome') or run.get('status')
+    if out == 'running':
+        return 'en_cours'
+    if out in ('completed', 'done', 'review_requested', 'changes_requested'):
+        return 'reussi'
+    if out == 'blocked' and block.get('kind') == 'needs_input':
+        return 'attente'
+    return {'modele': 'echec', 'environnement': 'environnement', None: 'autre'}[failure_cause(run, block, session)]
+
+
+def subagent_titles(path):
+    """Fetch first user message and last response once for all subagents in a database."""
+    with sqlite3.connect(Path(path).resolve().as_uri() + '?mode=ro', uri=True, timeout=5) as db:
+        rows = db.execute("""SELECT s.id,
+            (SELECT content FROM messages x WHERE x.session_id=s.id AND x.role='user' ORDER BY timestamp,id LIMIT 1),
+            (SELECT max(timestamp) FROM messages x WHERE x.session_id=s.id AND x.role IN ('assistant','tool'))
+            FROM sessions s WHERE s.source='subagent'
+        """).fetchall()
+    return {sid: (content, end) for sid, content, end in rows}
+
+
+def subagent_title(title, message):
+    text = re.sub(r'^\s*Subagent:\s*', '', title or '', flags=re.I)
+    text = re.sub(r'\s+#\d+\s*$', '', text).strip()
+    if not text or re.match(r'^CONTEXT:', text, re.I):
+        message = str(message or '')
+        match = re.search(r'(?im)^\s*TASK:\s*', message)
+        text = message[match.end():] if match else message
+        text = next((line.strip() for line in text.splitlines() if line.strip() and not re.match(r'^\s*CONTEXT:', line, re.I)), '')
+        text = re.split(r'(?<=[.!?])\s', text, maxsplit=1)[0]
+    if len(text) > 60:
+        text = text[:61].rsplit(' ', 1)[0] or text[:60]
+    return text or 'Sous-agent'
+
+
 def complexity(tools, minutes, calls, settings=None):
     thresholds = {**DEFAULT_THRESHOLDS, **(settings or {})}
     points = sum(int(value >= thresholds[f'{key}_low']) + int(value >= thresholds[f'{key}_high']) for key, value in [('tools', tools), ('minutes', minutes), ('calls', calls)])

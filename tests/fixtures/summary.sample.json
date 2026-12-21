@@ -217,7 +217,7 @@
       "active_minutes": 75,
       "tokens": 12000000,
       "api_cost_usd": 7.02,
-      "outcome": "ok",
+      "outcome": "environnement",
       "started_at": 1766180000,
       "board": "personal-projects",
       "task_id": "t_sample0",
