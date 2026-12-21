@@ -24,7 +24,7 @@ export async function makePage({width=1280, routing='ok', desktop=false}={}) {
     let body=readFileSync(file.startsWith('/') ? file : new URL(file,root));
     if(desktop && path==='/index.js') {
       body=readFileSync(new URL('desktop/plugin.js',root),'utf8')
-        .replace("import * as sdk from '@hermes/plugin-sdk';", "const sdk = {host:{}, ROUTES_AREA:'routes', SIDEBAR_NAV_AREA:'nav'};")
+        .replace("import * as sdk from '@hermes/plugin-sdk';", "const sdk = {host:{openSession:async id=>{window.openedSession=id;}}, ROUTES_AREA:'routes', SIDEBAR_NAV_AREA:'nav'};")
         .replace("import * as React from 'react';", 'const React = window.React;')
         .replace('export default {', 'const plugin = {') + `
 plugin.register({rest: path => fetch('/api/plugins/hermes-metrics'+path).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json()}),onDispose:()=>{},registerMany:items=>ReactDOM.createRoot(document.getElementById('root')).render(items.find(i=>i.id==='page').render())});`;

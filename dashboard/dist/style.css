@@ -161,3 +161,4 @@ a[href$="/consommation"]::before{content:"";width:.875rem;height:.875rem;flex:no
  .hm-root .hm-panel .hm-table th:not(:first-child),.hm-root .hm-panel .hm-table td:not(:first-child){overflow-wrap:break-word;word-break:normal}
  .hm-root .hm-panel .hm-table svg{max-width:100%;height:auto}
 }
+.hm-root .hm-session{display:block;margin-top:4px;font-size:12px}

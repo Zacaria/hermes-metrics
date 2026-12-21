@@ -24,8 +24,8 @@ The [API contract](api.md) describes the fields. This page explains the rules be
 One function decides, `failure_cause` in `dashboard/hm_core.py`. It reads the recorded outcome, block kind and reason:
 
 - **Failed by the model** (`modele`): time limit, context or iteration budget exhausted, run ended without returning the card.
-- **Blocked by the environment** (`environnement`): busy or unreachable machine or GPU, missing key, access or tool, quota, interrupted worker or gateway, launch or worktree error.
-- **Neither** when the text proves nothing: paused, taken back by hand or unknown cause.
+- **Blocked by the environment** (`environnement`): busy or unreachable machine or GPU, missing key, access or tool, exhausted quota reported by the agent, interrupted worker or gateway, launch or worktree error.
+- **Neither** when the text proves nothing: paused, taken back by hand, requeued by a quota wall or unknown cause.
 
 Waiting for the user is a separate outcome. Only successes and model failures are judged, so an environment block never lowers the success rate of a model. A first pass succeeds when the card was not sent back for changes or restarted.
 
