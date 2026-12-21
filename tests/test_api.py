@@ -44,7 +44,7 @@ def test_summary_contract_and_missing_data(tmp_path, monkeypatch):
     monkeypatch.setenv('HERMES_METRICS_CACHE_DIR', str(tmp_path / 'cache'))
     api = importlib.import_module('dashboard.plugin_api')
     result = api.get_summary(days=7)
-    assert set(result) == {'generated_at', 'warming', 'period', 'thresholds', 'overview', 'series', 'models', 'levels', 'units', 'waiting', 'errors'}
+    assert set(result) == {'generated_at', 'warming', 'period', 'thresholds', 'overview', 'series', 'models', 'levels', 'levels_total', 'projects', 'units', 'waiting', 'errors'}
     assert result['overview']['sans_toi']['pct'] is None
     assert result['waiting']['median_response_s'] is None
     assert result['warming'] is True

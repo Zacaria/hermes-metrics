@@ -2,7 +2,7 @@ import sqlite3
 import time
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from dashboard import hm_summary
+from dashboard import hm_summary, hm_core
 
 
 def test_insights_contract(tmp_path, monkeypatch):
@@ -27,11 +27,11 @@ def test_insights_contract(tmp_path, monkeypatch):
     assert any(p['id']=='ecritures-cache' and p['link']['anchor']=='hm-modeles' for p in result['pistes'])
     assert any(p['id']=='reutilisation-cache' and p['filter']=={'model':'claude-opus-5-5'} for p in result['pistes'])
     assert any(p['id']=='projet-dominant' and p['filter']=={'project':'drive'} for p in result['pistes'])
-    assert hm_insights.project_name('/home/hermes/repos/xyz/foo')=='xyz'
-    assert hm_insights.project_name('/home/hermes/.hermes/kanban/boards/x/workspaces/a')=='Brouillons Kanban'
-    assert hm_insights.project_name(None)=='Sans dossier'
-    monkeypatch.setattr(hm_insights, 'repo_symlinks', lambda: [('/elsewhere/real','alias')])
-    assert hm_insights.project_name('/elsewhere/real/child') == 'alias'
+    assert hm_core.project_name('/home/hermes/repos/xyz/foo')=='xyz'
+    assert hm_core.project_name('/home/hermes/.hermes/kanban/boards/x/workspaces/a')=='Brouillons Kanban'
+    assert hm_core.project_name(None)=='Sans dossier'
+    monkeypatch.setattr(hm_core, 'repo_symlinks', lambda: [('/elsewhere/real','alias')])
+    assert hm_core.project_name('/elsewhere/real/child') == 'alias'
     with sqlite3.connect(tmp_path/'state.db') as db:
         db.execute("INSERT INTO sessions(id,source,started_at,model) VALUES ('unknown','cli',?,'unpriced-xyz')", (now-80,))
         db.execute("INSERT INTO session_model_usage(session_id,model,billing_provider,input_tokens) VALUES ('unknown','unpriced-xyz','unknown',42)")
@@ -84,12 +84,12 @@ def test_project_uses_hermes_project_name(tmp_path):
         db.execute('CREATE TABLE project_folders (project_id TEXT, path TEXT)')
         db.execute("INSERT INTO projects VALUES ('p1','driving-playground','Driving Playground',?,0)", (str(repo),))
         db.execute("INSERT INTO project_folders VALUES ('p1',?)", (str(repo),))
-    projects = hm_insights.hermes_projects(tmp_path)
+    projects = hm_core.hermes_projects(tmp_path)
     assert projects == [(str(repo), 'Driving Playground')]
-    assert hm_insights.project_name(str(repo/'src'), projects) == 'Driving Playground'
-    assert hm_insights.project_name('/elsewhere/xyz', projects) == 'xyz'
+    assert hm_core.project_name(str(repo/'src'), projects) == 'Driving Playground'
+    assert hm_core.project_name('/elsewhere/xyz', projects) == 'xyz'
     real = [(__import__('os').path.realpath('/home/hermes/repos/drive'), 'Driving Playground')]
-    assert hm_insights.project_name('/srv/hermes-ssd/workspaces/drive/some-card', real) == 'Driving Playground'
+    assert hm_core.project_name('/srv/hermes-ssd/workspaces/drive/some-card', real) == 'Driving Playground'
 
 def test_facts_window_and_session_count(tmp_path, monkeypatch):
     import datetime as dt

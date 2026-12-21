@@ -13,11 +13,11 @@ try:
 except ImportError:
     import hm_summary as summary
 
-COLUMNS = ['kind', 'profile', 'title', 'model', 'level', 'started_at', 'ended_at', 'active_s', 'tokens', 'api_cost_usd', 'outcome', 'relaunch_s', 'waited', 'follow_up']
+COLUMNS = ['kind', 'profile', 'title', 'model', 'level', 'started_at', 'ended_at', 'active_s', 'tokens', 'api_cost_usd', 'outcome', 'relaunch_s', 'waited', 'follow_up', 'project']
 # The previous period only feeds the trend comparison, so it carries the timing fields alone.
-PREVIOUS_COLUMNS = ['kind', 'started_at', 'ended_at', 'relaunch_s', 'waited', 'follow_up']
+PREVIOUS_COLUMNS = ['kind', 'started_at', 'ended_at', 'relaunch_s', 'waited', 'follow_up', 'project']
 # One row per Kanban card closed in the period: delivered (completed) or abandoned (archived without completing).
-CARD_COLUMNS = ['board', 'task_id', 'title', 'outcome', 'at', 'runs', 'active_s', 'tokens', 'api_cost_usd']
+CARD_COLUMNS = ['board', 'task_id', 'title', 'outcome', 'at', 'runs', 'active_s', 'tokens', 'api_cost_usd', 'project']
 LOCK = threading.Lock()
 WORKING = set()
 GOALS = {'parallelism': (1.5, 1, 20), 'autonomy': (97, 0, 100), 'relaunch_minutes': (2, 0, 240), 'correction': (10, 0, 100)}
@@ -143,15 +143,16 @@ def calculate(days, root=None):
         except Exception:
             err = 'Base Kanban illisible : '+str(path)
             if err not in result['errors']: result['errors'].append(err)
+    projects_found = summary.hm_core.hermes_projects(root)
     closed = []
     for path in (root/'kanban/boards').glob('*/kanban.db'):
         if path.parent.name.startswith('_'): continue
         try:
             with summary.ro(path) as db:
-                for r in db.execute('SELECT id,title,completed_at FROM tasks WHERE completed_at>=? AND completed_at<?', (start, now)):
-                    closed.append((path.parent.name, r['id'], r['title'], 'livree', r['completed_at']))
-                for r in db.execute("SELECT t.id,t.title,max(e.created_at) AS at FROM tasks t JOIN task_events e ON e.task_id=t.id AND e.kind='archived' WHERE t.status='archived' AND t.completed_at IS NULL AND e.created_at>=? AND e.created_at<? GROUP BY t.id", (start, now)):
-                    closed.append((path.parent.name, r['id'], r['title'], 'abandonnee', r['at']))
+                for r in db.execute('SELECT id,title,completed_at,workspace_path FROM tasks WHERE completed_at>=? AND completed_at<?', (start, now)):
+                    closed.append((path.parent.name, r['id'], r['title'], 'livree', r['completed_at'], r['workspace_path']))
+                for r in db.execute("SELECT t.id,t.title,t.workspace_path,max(e.created_at) AS at FROM tasks t JOIN task_events e ON e.task_id=t.id AND e.kind='archived' WHERE t.status='archived' AND t.completed_at IS NULL AND e.created_at>=? AND e.created_at<? GROUP BY t.id", (start, now)):
+                    closed.append((path.parent.name, r['id'], r['title'], 'abandonnee', r['at'], r['workspace_path']))
         except Exception:
             pass  # the same unreadable board is already reported above
     work = collections.defaultdict(lambda: [0, 0, 0, None, 0])
@@ -160,9 +161,9 @@ def calculate(days, root=None):
             w = work[(u.get('board'), u['task_id'])]
             w[0] += 1; w[1] += round((u['active_minutes'] or 0)*60); w[2] += u['tokens'] or 0; w[4] += 1
             if u['api_cost_usd'] is not None: w[3] = (w[3] or 0) + u['api_cost_usd']
-    for board, task, title, outcome, at in sorted(closed, key=lambda c: c[4]):
+    for board, task, title, outcome, at, workspace in sorted(closed, key=lambda c: c[4]):
         runs, active, tokens, cost, _ = work.get((board, task), [0, 0, 0, None, 0])
-        result['cards']['rows'].append([board, task, (title or '')[:60], outcome, at, runs, active if runs else None, tokens if runs else None, round(cost, 3) if cost is not None else None])
+        result['cards']['rows'].append([board, task, (title or '')[:60], outcome, at, runs, active if runs else None, tokens if runs else None, round(cost, 3) if cost is not None else None, summary.hm_core.project_name(workspace, projects_found)])
     def stamp(t):
         return round(t) if t is not None else None
     for u in capture['units']:
@@ -187,6 +188,8 @@ def get_cached(days):
             row = c.execute('SELECT ts,data FROM activities WHERE days=?', (days,)).fetchone()
             if row:
                 cached = json.loads(row[1]); stale = time.time()-row[0] > 180
+                if 'project' not in cached.get('columns', []) or 'project' not in cached.get('previous_columns', []) or 'project' not in cached.get('cards', {}).get('columns', []):
+                    cached = None; stale = True
     except (sqlite3.Error, OSError, ValueError):
         pass
     if stale:
@@ -200,8 +203,10 @@ def get_cached(days):
                             c.execute('CREATE TABLE IF NOT EXISTS activities (days INTEGER PRIMARY KEY, ts REAL, data TEXT)')
                             c.execute('BEGIN IMMEDIATE')
                             current = c.execute('SELECT data FROM activities WHERE days=?', (days,)).fetchone()
-                            if current and value['errors'] and not json.loads(current[0]).get('errors'):
-                                return
+                            if current and value['errors']:
+                                old = json.loads(current[0])
+                                if not old.get('errors') and 'project' in old.get('columns', []) and 'project' in old.get('previous_columns', []) and 'project' in old.get('cards', {}).get('columns', []):
+                                    return
                             c.execute('INSERT OR REPLACE INTO activities VALUES (?,?,?)', (days,time.time(),json.dumps(value)))
                     except Exception:
                         pass

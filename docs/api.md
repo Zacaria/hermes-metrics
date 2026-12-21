@@ -38,12 +38,16 @@ Réponse JSON (toutes les dates en secondes epoch, coûts en dollars US « équi
     "flags": [{"model": "claude-opus-5-5", "level": "simple", "units": 120,
                "api_cost_usd": 210.0, "share_of_spend": 0.07}]
   },
+  "levels_total": {"simple": 120, "moyenne": 100, "complexe": 80},
+  "projects": [{"name": "Atelier", "hermes_project": true, "api_cost_usd": 120.5, "previous_api_cost_usd": 100.0,
+                "tokens": 30000000, "previous_tokens": 28000000, "units": 40, "previous_units": 35,
+                "levels": {"simple": 20, "moyenne": 15, "complexe": 5}}],
   "units": [
     {"kind": "kanban", "id": "run:personal-projects:812", "session_id": "local-…", "profile": "builder",
      "title": "Livrer le plugin…", "model": "claude-opus-5-5", "level": "complexe", "points": 6,
      "tool_calls": 140, "api_calls": 160, "active_minutes": 75.0, "tokens": 120000000,
      "api_cost_usd": 70.2, "outcome": "ok", "started_at": 1766180000,
-     "board": "personal-projects", "task_id": "t_d0328184"}
+     "board": "personal-projects", "task_id": "t_d0328184", "project": "Atelier"}
   ],
   "waiting": {
     "open": [{"kind": "clarify", "session_id": "local-…", "platform": "desktop",
@@ -65,6 +69,10 @@ Règles :
 - `billing` : `inclus` (abonnement) | `facture` | `inconnu`.
 - Une mesure absente vaut `null` (l'interface affiche « non mesuré »), jamais 0.
 - `units` est limité à 200 lignes, complexes d'abord puis par durée.
+- `projects` couvre tous les projets Hermes non archivés et les autres dossiers ayant une activité, triés par coût décroissant puis nom. Les tokens et coûts viennent des usages selon le début de session ; les unités et niveaux selon leur propre début. La période précédente a la même durée. Une période sans usage a un coût nul ; si tous ses usages sont non tarifés, son coût est `null`. Les coûts partiellement tarifés additionnent les usages connus. La somme peut différer légèrement des `facts` d'insights arrondis par heure ; ces derniers incluent aussi les heures chevauchant la limite de période.
+- `projects[].hermes_project` vaut `true` pour un projet Hermes natif non archivé, `false` pour un nom de dossier de repli.
+- `levels_total` compte toutes les unités de chaque niveau avant la limite des 200 lignes, y compris les unités sans modèle ; une unité sans niveau ne figure dans aucun compte. `levels` reste la matrice niveau × modèle et ses alertes.
+- Le `project` d'une unité suit le dossier de sa session ou de ses parents. Un run Kanban sans session utilise le dossier de la carte ; sans dossier, « Sans dossier ».
 - `errors` liste en français les sources illisibles (ex. « KPIs Pilotage indisponibles »). Si la table de tarifs Hermes (`agent/usage_pricing.py`, tarifs publics des fournisseurs) ne se charge pas, `errors` contient « Tarifs Hermes indisponibles : équivalent API non calculé » et ce résumé ne remplace pas un résumé chiffré déjà en cache.
 - `warming: true` : le cache se remplit, les chiffres sont partiels ; l'interface le dit et recharge après 5 s.
 
@@ -88,10 +96,11 @@ Lecture seule. `days` vaut 7 par défaut ; toute autre valeur entière donne HTT
   "generated_at": 1766190000, "warming": false,
   "period": {"days": 7, "start": 1765585200, "end": 1766190000},
   "previous": {"start": 1764980400, "end": 1765585200},
-  "columns": ["kind", "profile", "title", "model", "level", "started_at", "ended_at", "active_s", "tokens", "api_cost_usd", "outcome", "relaunch_s", "waited", "follow_up"],
+  "columns": ["kind", "profile", "title", "model", "level", "started_at", "ended_at", "active_s", "tokens", "api_cost_usd", "outcome", "relaunch_s", "waited", "follow_up", "project"],
   "units": [],
-  "previous_columns": ["kind", "started_at", "ended_at", "relaunch_s", "waited", "follow_up"],
+  "previous_columns": ["kind", "started_at", "ended_at", "relaunch_s", "waited", "follow_up", "project"],
   "previous_units": [],
+  "cards": {"columns": ["board", "task_id", "title", "outcome", "at", "runs", "active_s", "tokens", "api_cost_usd", "project"], "rows": []},
   "fine_since": null,
   "fine": {"bucket_s": 300, "models": [], "points": []},
   "daily": {"bucket": "day", "models": [], "points": []},
@@ -101,5 +110,7 @@ Lecture seule. `days` vaut 7 par défaut ; toute autre valeur entière donne HTT
 ```
 
 `units` est un tableau de tableaux ordonnés selon `columns`, sans limite de taille, pour les unités dont le début appartient à la période courante. `previous_units` suit `previous_columns` pour la période précédente de même durée et ne sert qu'aux comparaisons de tendance. Titres limités à 60 caractères, coûts arrondis à trois décimales, durées à la seconde. Les définitions et résultats sont identiques à `summary`. `ended_at` est le dernier message assistant/outils pour un tour, la fin de session (ou son dernier message) pour un sous-agent et la fin du run pour Kanban ; `null` quand aucune réponse n'a été enregistrée (l'interface prend alors début + `active_s`, et seule une unité `en_cours` court jusqu'à la fin de la fenêtre). `follow_up` classe le message d'un tour principal (`new`, `continue`, `correction`) et vaut `null` pour le premier tour d'une session ou hors agent principal. `relaunch_s` vaut le délai jusqu'à une continuation ou correction, dans la limite de quatre heures ; sinon `null`. `waited` indique une attente humaine pour les seuls tours principaux, sinon `null`.
+
+Les lignes `cards.rows` utilisent `cards.columns` ; leur `project` vient du dossier de la carte, indépendamment du projet d'une session liée. Les projets des unités précédentes sont également disponibles dans `previous_units`.
 
 `fine` compte les tokens des appels enregistrés par le plugin, par tranche de 300 secondes ; `fine_since` indique le premier appel enregistré ou `null`. `daily` est horaire pour un jour, quotidien sinon, et suit l'attribution de `summary` ; les modèles hors des six premiers y sont regroupés sous `Autres`. Dans les deux séries, chaque point est `[epoch, [tokens par modèle]]`, selon l'ordre de `models`. Les objectifs sont configurables dans les réglages du plugin. La réponse n'est pas compressée par le plugin (90 jours ≈ 6 Mo de JSON) : l'hôte de plugins de Hermes décompresse la réponse tout en gardant l'en-tête `Content-Encoding`, et le navigateur la refusait (`ERR_CONTENT_DECODING_FAILED`). La compression revient au proxy devant Hermes. Cache de 180 secondes : `warming` signale un calcul en cours ou une réponse périmée ; un résultat partiel ne remplace pas un résultat complet.

@@ -17,6 +17,7 @@ for(const tab of ['flux','agents','autonomie','objectifs','resultats','consommat
   location.search='?tab='+tab+'&periode=7';
   const html=renderToStaticMarkup(React.createElement(Page,{initialData:data}));
   assert.match(html,/Consommation/);assert.match(html,/Équivalent tarif API/);
+  assert.match(html,/Rechercher un projet/);assert.match(html,/Vue d&#x27;ensemble/);
   assert.equal(html.includes('En attente de toi'),false);
   if(name==='empty'){assert.match(html,/non mesuré/);for(const label of ['Demandes sans intervention','Bloqué sans autre travail'])assert.match(html,new RegExp(label+'<\\/span><strong>non mesuré<\\/strong>'));}
   assert.match(html,new RegExp('id="hm-panel-'+tab+'"'));
@@ -71,11 +72,14 @@ assert.match(partialHtml,/mesuré depuis le/);
 assert.match(partialHtml,/Demandes sans intervention<\/span><strong>0 %<\/strong>/);
 location.search='?tab=consommation';
 const insightHtml=renderToStaticMarkup(React.createElement(Page,{initialData:fixture,initialActivity:activity,initialInsights:insights}));
-for(const text of ['Modèles, projets et jours','drive','Construire une vue','Calendrier','Profil horaire','Réutilisation du cache','Coût par million','Pistes d’amélioration','atelier : projet dominant']) assert.ok(insightHtml.includes(text),text);
+for(const text of ['Modèles, projets et jours','fiction-boreale','Construire une vue','Calendrier','Profil horaire','Réutilisation du cache','Coût par million','Pistes d’amélioration','fiction-luciole : projet dominant']) assert.ok(insightHtml.includes(text),text);
 assert.match(insightHtml,/id="hm-pistes"/);assert.match(insightHtml,/équivalent API par million de tokens/);
 assert.match(insightHtml,/Réutilisation du cache<\/span><strong>57,5 %<\/strong>/);
 assert.match(insightHtml,/Coût par million<\/span><strong>5,37 \$<\/strong>/);
 assert.match(insightHtml,/▲ \+15 %/);assert.match(insightHtml,/▼ −43 %/);
+const scoped=(()=>{location.search='?projet=fiction-boreale';return renderToStaticMarkup(React.createElement(Page,{initialData:fixture,initialActivity:activity,initialInsights:insights}));})();
+assert.match(scoped,/Projet : fiction-boreale/);assert.match(scoped,/Unités de travail : 300, ouvrir le détail/);assert.match(scoped,/Courbe non disponible par projet/);assert.match(scoped,/Tickets livrés sans toi : non mesuré/);assert.match(scoped,/Tokens par carte livrée : non mesuré/);
+location.search='?tab=consommation';
 const unpriced=structuredClone(insights);for(const row of unpriced.facts.rows)row[8]=null;
 const noCost=renderToStaticMarkup(React.createElement(Page,{initialData:fixture,initialActivity:activity,initialInsights:unpriced}));
 assert.match(noCost,/Coût par million<\/span><strong>non mesuré<\/strong>/);

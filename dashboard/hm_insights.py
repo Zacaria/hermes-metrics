@@ -1,8 +1,6 @@
 """Read-only consumption insights, attributed to session start in Paris."""
 import collections
 import datetime as dt
-import functools
-import os
 import threading
 import time
 from pathlib import Path
@@ -16,76 +14,7 @@ except ImportError:
 LOCK = threading.Lock()
 WORKING = set()
 CACHE = {}
-PROJECTS = {}
 BUCKETS = summary.BUCKETS
-
-
-@functools.lru_cache(maxsize=1)
-def repo_symlinks():
-    root = Path.home() / 'repos'
-    try:
-        with os.scandir(root) as entries:
-            return sorted([(os.path.realpath(e.path), e.name) for e in entries if e.is_symlink()], key=lambda x: -len(x[0]))
-    except OSError:
-        return []
-
-
-def hermes_projects(root):
-    """(real folder, project name) of every native Hermes project, longest folder first."""
-    path = Path(root) / 'projects.db'
-    try:
-        stamp = path.stat().st_mtime
-    except OSError:
-        return []
-    if PROJECTS.get('key') != (str(path), stamp):
-        skip = {os.path.realpath(Path.home()), os.path.realpath(Path.home() / 'repos')}
-        rows = []
-        try:
-            with summary.ro(path) as db:
-                rows = db.execute('SELECT f.path, p.name FROM project_folders f JOIN projects p ON p.id=f.project_id '
-                                  'WHERE p.archived=0 UNION SELECT primary_path, name FROM projects WHERE archived=0 AND primary_path IS NOT NULL').fetchall()
-        except Exception:
-            rows = []
-        folders = {}
-        for folder, name in rows:
-            real = os.path.realpath(os.path.expanduser(folder))
-            if real not in skip:
-                folders.setdefault(real, name)
-        PROJECTS.update(key=(str(path), stamp), folders=sorted(folders.items(), key=lambda x: -len(x[0])))
-    return PROJECTS['folders']
-
-
-def folder_name(p):
-    repos = str(Path.home() / 'repos')
-    if p.startswith(repos + os.sep):
-        return p[len(repos)+1:].split(os.sep)[0]
-    workspace = '/srv/hermes-ssd/workspaces/'
-    if p.startswith(workspace):
-        return p[len(workspace):].split(os.sep)[0]
-    kanban = str(Path.home() / '.hermes/kanban/boards') + os.sep
-    if p.startswith(kanban) and '/workspaces/' in p:
-        return 'Brouillons Kanban'
-    real = os.path.realpath(p)
-    for target, name in repo_symlinks():
-        if real == target or real.startswith(target + os.sep):
-            return name
-    return os.path.basename(p) or p
-
-
-def project_name(path, projects=()):
-    """The Hermes project's name (`hermes project list`) for a session folder, else the folder's name."""
-    if not path:
-        return 'Sans dossier'
-    p = os.path.normpath(os.path.expanduser(path))
-    if p == str(Path.home() / 'repos'):
-        return 'Tous les dépôts'
-    workspace = '/srv/hermes-ssd/workspaces/'
-    # A card worktree belongs to the canonical repo named by its first folder (~/repos/<repo>).
-    real = os.path.realpath(Path.home() / 'repos' / p[len(workspace):].split(os.sep)[0]) if p.startswith(workspace) else os.path.realpath(p)
-    for folder, name in projects:
-        if real == folder or real.startswith(folder + os.sep):
-            return name
-    return folder_name(p)
 
 
 def fr_int(v):
@@ -165,19 +94,8 @@ def calculate(days, root=None):
                 u = dict(row); u['_db'] = str(path); usage.append(u)
         except Exception:
             errors.append('Base de sessions illisible : '+str(path))
-    projects_found = hermes_projects(root); project_cache = {}
-    def project(k):
-        if k in project_cache: return project_cache[k]
-        seen=set(); cursor=k
-        while cursor in sessions and cursor not in seen:
-            seen.add(cursor); s=sessions[cursor]
-            path=s.get('cwd') or s.get('git_repo_root')
-            if path:
-                project_cache[k] = project_name(path, projects_found)
-                return project_cache[k]
-            cursor=(cursor[0],s.get('parent_session_id'))
-        project_cache[k] = 'Sans dossier'
-        return project_cache[k]
+    projects_found = core.hermes_projects(root)
+    project = core.session_project_resolver(sessions, projects_found)
     facts = result['facts']; model_index = {}; project_index = {}; buckets = {}; counted = set(); session_cost = {}; providers = {}
     for u in usage:
         stamp = u['started_at']; when = dt.datetime.fromtimestamp(stamp, summary.PARIS)

@@ -69,7 +69,7 @@ def empty(days, root):
     now = time.time()
     return {'generated_at': now, 'warming': True, 'period': {'days': days, 'start': now-days*86400, 'end': now}, 'thresholds': thresholds(root),
             'overview': {'tokens': {'value': None, 'previous': None, **{k: None for k in BUCKETS}}, 'api_cost_usd': {'value': None, 'previous': None, 'included_share': None}, 'units': {'value': None, 'previous': None}, 'sans_toi': {'pct': None, 'numerateur': None, 'denominateur': None}, 'tokens_per_card': {'value': None, 'cards': None}},
-            'series': {'bucket': 'day', 'models': [], 'points': [], 'note': 'Détail horaire disponible depuis l’installation du plugin.'}, 'models': [], 'levels': {'matrix': [], 'flags': []}, 'units': [], 'waiting': {'open': [], 'blocked_cards': None, 'median_response_s': None, 'resolved_count': None, 'recorded_since': None}, 'errors': []}
+            'series': {'bucket': 'day', 'models': [], 'points': [], 'note': 'Détail horaire disponible depuis l’installation du plugin.'}, 'models': [], 'levels': {'matrix': [], 'flags': []}, 'levels_total': dict.fromkeys(LEVEL_ORDER, 0), 'projects': [], 'units': [], 'waiting': {'open': [], 'blocked_cards': None, 'median_response_s': None, 'resolved_count': None, 'recorded_since': None}, 'errors': []}
 
 
 def cached_turns(c, path, session, settings):
@@ -170,19 +170,26 @@ def calculate(days, root=None, _capture=None):
     th = result['thresholds']; settings = {f'{k}_{suffix}': th[k][i] for k in th for i, suffix in enumerate(('low', 'high'))}
     c = cache(root); errors = result['errors']; states = [root/'state.db'] + sorted((root/'profiles').glob('*/state.db'))
     states = [p for p in states if p.exists()]; sessions = []; totals = [collections.Counter(), collections.Counter()]; costs = [[], []]; models = {}; series = collections.defaultdict(collections.Counter)
+    all_sessions = {}; project_usage = []
     session_usage = collections.defaultdict(lambda: {'tokens': 0, 'cost': 0, 'priced': False})
     hm_core.PRICING_ERRORS.clear()
     for path in states:
         profile = path.parent.name if path.parent.name != root.name else 'default'
         try:
-            rows, usage = read_base(path, previous, now)
+            today = dt.datetime.fromtimestamp(now, PARIS).date()
+            history = dt.datetime.combine(today-dt.timedelta(days=370), dt.time(), PARIS).timestamp()
+            rows, usage = read_base(path, min(previous, history), now)
             for r in rows:
-                s = dict(r); s['model'] = model_name(s.get('model')) if s.get('model') else None; s['_path'] = path; s['profile'] = profile; sessions.append(s)
+                s = dict(r); s['model'] = model_name(s.get('model')) if s.get('model') else None; s['_path'] = path; s['profile'] = profile; all_sessions[(str(path), s['id'])] = s
+                if s['started_at'] >= previous: sessions.append(s)
             for r0 in usage:
-                r = dict(r0); r['model'] = model_name(r['model']); idx = 0 if r['started_at'] >= start else 1
+                r = dict(r0)
+                if r['started_at'] < previous: continue
+                r['model'] = model_name(r['model']); idx = 0 if r['started_at'] >= start else 1
                 counts = {k: int(r[k+'_tokens'] or 0) for k in BUCKETS}; total = sum(counts.values()); totals[idx].update(counts)
                 pr = price_usage(r['model'], r['billing_provider'], r)
                 cost = pr['api_equivalent_usd']; costs[idx].append(cost)
+                project_usage.append(((str(path), r['session_id']), idx, total, cost))
                 su = session_usage[(str(path), r['session_id'])]; su['tokens'] += total
                 if cost is not None: su['cost'] += cost; su['priced'] = True
                 if idx: continue
@@ -198,13 +205,15 @@ def calculate(days, root=None, _capture=None):
             errors.append('Base de sessions illisible : ' + str(path))
     if hm_core.PRICING_ERRORS:
         errors.append(PRICING_ERROR)
+    projects_found = hm_core.hermes_projects(root)
+    project = hm_core.session_project_resolver(all_sessions, projects_found)
     units = []
     def make_unit(kind, ident, s, started, outcome, board=None, task_id=None, title=None):
         usage = session_usage.get((str(s['_path']), s['id'])) if s else None
         tools = s.get('tool_call_count') if s else None; calls = s.get('api_call_count') if s else None
         minutes = max(0, ((s.get('ended_at') or now)-s['started_at'])/60) if s else None
         points = sum(int(v >= th[k][0])+int(v >= th[k][1]) for k,v in [('tools',tools),('calls',calls),('minutes',minutes)] if v is not None) if s else None
-        u = {'kind': kind, 'id': ident, 'session_id': s['id'] if s else None, 'profile': s['profile'] if s else None, 'title': title or (s.get('title') if s else None), 'model': s.get('model') if s else None, 'level': complexity(tools or 0, minutes or 0, calls or 0, settings) if s else None, 'points': points, 'tool_calls': tools, 'api_calls': calls, 'active_minutes': minutes, 'tokens': usage['tokens'] if usage else None, 'api_cost_usd': usage['cost'] if usage and usage['priced'] else None, 'outcome': outcome, 'started_at': started, 'board': board, 'task_id': task_id}
+        u = {'kind': kind, 'id': ident, 'session_id': s['id'] if s else None, 'profile': s['profile'] if s else None, 'title': title or (s.get('title') if s else None), 'model': s.get('model') if s else None, 'level': complexity(tools or 0, minutes or 0, calls or 0, settings) if s else None, 'points': points, 'tool_calls': tools, 'api_calls': calls, 'active_minutes': minutes, 'tokens': usage['tokens'] if usage else None, 'api_cost_usd': usage['cost'] if usage and usage['priced'] else None, 'outcome': outcome, 'started_at': started, 'board': board, 'task_id': task_id, 'project': project((str(s['_path']), s['id'])) if s else 'Sans dossier'}
         return u
     for s in sessions:
         source = s.get('source')
@@ -241,7 +250,7 @@ def calculate(days, root=None, _capture=None):
                     candidates = by_profile.get(r['profile'], [])
                     match = link_kanban_session(run, candidates)
                     out = r['outcome'] or r['status']; outcome = 'en_cours' if out == 'running' else 'ok' if out in ('completed','done','review_requested','blocked','scheduled','changes_requested') else 'echec'
-                    u = make_unit('kanban', f"run:{path.parent.name}:{r['id']}", match, r['started_at'], outcome, path.parent.name, r['task_id'], r['title']); u['profile'] = r['profile']; units.append(u)
+                    u = make_unit('kanban', f"run:{path.parent.name}:{r['id']}", match, r['started_at'], outcome, path.parent.name, r['task_id'], r['title']); u['profile'] = r['profile']; u['project'] = u['project'] if match else hm_core.project_name(r['workspace_path'], projects_found); units.append(u)
         except Exception:
             errors.append('Base Kanban illisible : '+str(path))
     current = [u for u in units if start <= u['started_at'] < now]; prior = [u for u in units if previous <= u['started_at'] < start]
@@ -257,6 +266,25 @@ def calculate(days, root=None, _capture=None):
     result['models'].sort(key=lambda m:m['tokens']['total'], reverse=True)
     overview['api_cost_usd'] = {'value': cost, 'previous': prevcost, 'included_share': included_cost/cost if cost else None}
     result['series']['models'], result['series']['points'] = fold_series({t: dict(v) for t, v in series.items()})
+    project_rows = {}
+    native_names = set(hm_core.hermes_project_names(root))
+    def project_row(name):
+        return project_rows.setdefault(name, {'name': name, 'hermes_project': name in native_names, 'api_cost_usd': 0, 'previous_api_cost_usd': 0,
+            'tokens': 0, 'previous_tokens': 0, 'units': 0, 'previous_units': 0,
+            'levels': dict.fromkeys(LEVEL_ORDER, 0), '_costs': [[], []]})
+    for name in hm_core.hermes_project_names(root): project_row(name)
+    for key, idx, tokens, amount in project_usage:
+        row = project_row(project(key)); row['previous_tokens' if idx else 'tokens'] += tokens
+        row['_costs'][idx].append(amount)
+    for idx, group in enumerate((current, prior)):
+        for unit in group:
+            row = project_row(unit['project']); row['previous_units' if idx else 'units'] += 1
+            if not idx and unit['level'] in LEVEL_ORDER: row['levels'][unit['level']] += 1
+    for row in project_rows.values():
+        for idx, amounts in enumerate(row.pop('_costs')):
+            row['previous_api_cost_usd' if idx else 'api_cost_usd'] = cost_total(amounts) if amounts else 0
+    result['projects'] = sorted(project_rows.values(), key=lambda row: (-(row['api_cost_usd'] or 0), row['name']))
+    result['levels_total'] = {level: sum(row['levels'][level] for row in project_rows.values()) for level in LEVEL_ORDER}
     result['levels'] = build_levels(current, cost)
     result['units'] = sorted(current, key=lambda x: ({'complexe':0,'moyenne':1,'simple':2}.get(x['level'],3), -(x['active_minutes'] or 0)))[:200]
     result['waiting']['blocked_cards'] = blocked if boards else None
@@ -298,6 +326,8 @@ def get_cached(days):
                 row=c.execute('SELECT ts,data FROM summaries WHERE days=?',(days,)).fetchone()
                 if row:
                     cached=json.loads(row[1]); stale=time.time()-row[0]>180
+                    if 'projects' not in cached or 'levels_total' not in cached or any('hermes_project' not in p for p in cached['projects']):
+                        cached = None; stale = True
     except Exception:
         pass
     if stale:

@@ -9,11 +9,11 @@ HEADER = """import * as sdk from '@hermes/plugin-sdk';
 import * as React from 'react';
 const {createElement: h, useState, useEffect, useRef} = React;
 const {host, ROUTES_AREA, SIDEBAR_NAV_AREA} = sdk;
-let rest;
+let rest, pluginContext;
 const SDK = {React, fetchJSON: url => rest(url.slice('/api/plugins/hermes-metrics'.length), {})};
 """
 FOOTER = """export default {id:'hermes-metrics',name:'Consommation',register(ctx) {
-  rest=ctx.rest;
+  rest=ctx.rest; pluginContext=ctx;
   const style=document.createElement('style'); style.dataset.plugin='hermes-metrics';
   style.textContent=CSS;
   document.head.appendChild(style);
@@ -28,9 +28,9 @@ def build():
     start = source.index('  const API = ')
     end = source.index("  window.__HERMES_PLUGINS__.register(")
     body = source[start:end]
-    if body.count('  const desktop = false;\n  const host = null;\n') != 1:
+    if body.count('  const desktop = false;\n  const host = null;\n  const pluginContext = null;\n') != 1:
         raise ValueError('Dashboard desktop markers are missing or ambiguous')
-    body = body.replace('  const desktop = false;\n  const host = null;\n', '  const desktop = true;\n')
+    body = body.replace('  const desktop = false;\n  const host = null;\n  const pluginContext = null;\n', '  const desktop = true;\n')
     css = (ROOT / 'dashboard/dist/style.css').read_text()
     return HEADER + body + FOOTER.replace('CSS;', json.dumps(css, ensure_ascii=True) + ';')
 
