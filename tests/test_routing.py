@@ -88,8 +88,9 @@ def test_issue_mappings_and_error_cause_privacy():
     from dashboard import hm_core as core
     assert core.issue({'outcome': 'crashed'}, {}, None) == 'autre'
     assert core.issue({'outcome': 'timed_out'}, {}, None) == 'echec'
-    for kind, expected in [('needs_input','attente'), ('transient','environnement'), ('capability','environnement'), ('unknown','autre')]:
+    for kind, expected in [('needs_input','attente'), ('transient','autre'), ('capability','autre'), ('unknown','autre')]:
         assert core.issue({'outcome':'blocked'}, {'kind':kind}, None) == expected
+    assert core.issue({'outcome':'blocked'}, {'kind':'transient', 'reason':'GPU du Mac occupé'}, None) == 'environnement'
     assert core.issue({'status':'running'}, {}, None) == 'en_cours'
     assert core.issue({'status':'rate_limited'}, {}, None) == 'autre'
     assert r.error_causes({'errors':['jev: invalid_answer', 'imajev: command: x; y', 'other: ignored']}) == {('jev','reponse'), ('imajev','autre')}
@@ -112,3 +113,10 @@ def test_first_pass_review_followed_by_changes(tmp_path):
     assert result['issues']['reussi'] == 2
     assert result['first_pass'] == {'ok': 0, 'judged': 1}
     assert result['points'][0][1] is None
+
+def test_long_titles_are_cut_at_a_word():
+    from dashboard import hm_core as core
+    assert core.clip_title(None) is None
+    assert core.clip_title('Court') == 'Court'
+    cut = core.clip_title('mot ' * 40)
+    assert cut.endswith('mot…') and len(cut) <= 91

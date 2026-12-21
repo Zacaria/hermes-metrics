@@ -157,7 +157,7 @@ def calculate(days, root=None):
             if u['api_cost_usd'] is not None: w[3] = (w[3] or 0) + u['api_cost_usd']
     for board, task, title, outcome, at, workspace in sorted(closed, key=lambda c: c[4]):
         runs, active, tokens, cost, _ = work.get((board, task), [0, 0, 0, None, 0])
-        result['cards']['rows'].append([board, task, (title or '')[:60], outcome, at, runs, active if runs else None, tokens if runs else None, round(cost, 3) if cost is not None else None, summary.hm_core.project_name(workspace, projects_found)])
+        result['cards']['rows'].append([board, task, summary.hm_core.clip_title(title) or '', outcome, at, runs, active if runs else None, tokens if runs else None, round(cost, 3) if cost is not None else None, summary.hm_core.project_name(workspace, projects_found)])
     def stamp(t):
         return round(t) if t is not None else None
     for u in capture['units']:
@@ -166,7 +166,7 @@ def calculate(days, root=None):
         row = dict(u, started_at=stamp(u['started_at']), ended_at=stamp(end), relaunch_s=delay, waited=waited, follow_up=follow,
                    active_s=round(u['active_minutes']*60) if u['active_minutes'] is not None else None,
                    api_cost_usd=round(u['api_cost_usd'],3) if u['api_cost_usd'] is not None else None,
-                   title=u['title'][:60] if u['title'] else u['title'])
+                   title=summary.hm_core.clip_title(u['title']))
         if u['started_at'] >= start:
             result['units'].append([row.get(k) for k in COLUMNS])
         else:

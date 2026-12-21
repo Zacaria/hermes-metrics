@@ -15,14 +15,34 @@ logger = logging.getLogger(__name__)
 DEFAULT_THRESHOLDS = {'tools_low': 15, 'tools_high': 60, 'minutes_low': 5, 'minutes_high': 20, 'calls_low': 20, 'calls_high': 80}
 
 
+# Evidence that the surroundings stopped the run: busy machine, missing access, key, tool or service.
+ENVIRONMENT = re.compile('|'.join((
+    r"\b(?:gpu|mac|macbook|tour|hôte|machine|vm|serveur)\b.{0,60}(?:occup|exécute encore|satur|endormi|éteint|hors ligne|injoignable|inaccessible|indisponible|verrouill|busy|offline|asleep|unreachable)",
+    r"concurrence gpu|inaccessible|injoignable|unreachable|non connecté|déconnect|not connected",
+    r"(?:manqu|missing|absent|expir|révoqu|refus|invalid|denied)\w*.{0,40}\b(?:clé|clef|api key|jeton|token|identifiants?|credentials?|accès|access|droits?|permission|connecteur|compte|session|login)\b",
+    r"\b(?:clé|clef|api key|jeton|token|identifiants?|credentials?|accès|access|droits?|connecteur|compte|session|oauth|login)\b.{0,40}(?:manqu|missing|absent|expir|révoqu|refus|invalid|denied)",
+    r"\bpas (?:le droit|la permission|l.accès|d.accès|d.outil|connecté|autorisé|disponible|joignable)",
+    r"\baucune? .{0,80}\b(?:disponible|connecté|joignable|accessible)",
+    r"hors du périmètre autorisé|interdite?s?\b|permission denied|not permitted|unauthori[sz]ed|forbidden|\b(?:401|403|429)\b",
+    r"\bquota|rate.?limit|disque plein|no space left|captcha|vérification humaine",
+)), re.S)
+
+
+def clip_title(title, limit=90):
+    """Cut a long title at a word, with an ellipsis; None stays None."""
+    if not title or len(title) <= limit: return title
+    return (title[:limit].rsplit(' ', 1)[0] or title[:limit]).rstrip(' ,;:.–—-(') + '…'
+
+
 def failure_cause(run, block, session):
+    """The only sorting rule: 'modele', 'environnement', or None when the recorded text proves neither."""
     out = run.get('outcome') or run.get('status')
     text = ' '.join(str(x or '') for x in (block.get('reason'), run.get('error'), (session or {}).get('end_reason'))).lower()
     model_limit = re.search(r'context.{0,30}(?:limit|exceed|capacity|exhaust)|(?:limit|limite|budget).{0,35}(?:context|contexte|capacit|iteration|itération)|(?:context|contexte|capacit).{0,30}(?:limit|limite)|budget exhausted', text)
     if out == 'timed_out':
         return 'modele'
     if out == 'blocked' and block.get('kind') in ('capability', 'transient'):
-        return 'modele' if model_limit else 'environnement'
+        return 'modele' if model_limit else 'environnement' if ENVIRONMENT.search(text) else None
     if out == 'crashed':
         if model_limit or any(x in text for x in ('protocol violation', 'without calling kanban_complete', 'budget exhausted')):
             return 'modele'
