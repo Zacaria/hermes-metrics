@@ -1,0 +1,241 @@
+{
+  "generated_at": 1766190000,
+  "warming": false,
+  "errors": [],
+  "period": {
+    "days": 7,
+    "start": 1765585200,
+    "end": 1766190000
+  },
+  "since": 1765758000,
+  "runs": 12,
+  "issues": {
+    "reussi": 7,
+    "echec": 2,
+    "attente": 1,
+    "autre": 1,
+    "en_cours": 1
+  },
+  "flows": [
+    {
+      "profile_model": "opus",
+      "model": "haiku",
+      "runs": 6,
+      "issues": {
+        "reussi": 4,
+        "echec": 1,
+        "attente": 1,
+        "autre": 0,
+        "en_cours": 0
+      }
+    },
+    {
+      "profile_model": "sonnet",
+      "model": "omr",
+      "runs": 3,
+      "issues": {
+        "reussi": 1,
+        "echec": 1,
+        "attente": 0,
+        "autre": 1,
+        "en_cours": 0
+      }
+    },
+    {
+      "profile_model": null,
+      "model": "opus",
+      "runs": 3,
+      "issues": {
+        "reussi": 2,
+        "echec": 0,
+        "attente": 0,
+        "autre": 0,
+        "en_cours": 1
+      }
+    }
+  ],
+  "saving": {
+    "saving_usd": 8,
+    "actual_usd": 12,
+    "profile_usd": 20,
+    "net_usd": 6,
+    "runs_priced": 9,
+    "runs_unpriced": 3
+  },
+  "points": [
+    [
+      1765758000,
+      -1,
+      1,
+      0
+    ],
+    [
+      1765844400,
+      3,
+      2,
+      1
+    ],
+    [
+      1765930800,
+      8,
+      2,
+      1
+    ]
+  ],
+  "first_pass": {
+    "ok": 7,
+    "judged": 9
+  },
+  "models": [
+    {
+      "model": "haiku",
+      "versions": [
+        "fiction-haiku-v1"
+      ],
+      "runs": 6,
+      "issues": {
+        "reussi": 4,
+        "echec": 1,
+        "attente": 1,
+        "autre": 0,
+        "en_cours": 0
+      },
+      "first_pass": {
+        "ok": 4,
+        "judged": 5
+      },
+      "rescued": 1,
+      "rescued_ok": 1,
+      "cost_usd": 4,
+      "saving_usd": 9,
+      "runs_unpriced": 0,
+      "failed": [
+        {
+          "board": "fiction-boreale",
+          "task_id": "t_fiction",
+          "title": "Construire une lanterne",
+          "project": "fiction-boreale",
+          "profile": "builder",
+          "started_at": 1765844400,
+          "outcome": "blocked",
+          "detail": "Plan incomplet",
+          "decider": "jev",
+          "reason": "La tâche semblait simple",
+          "confidence": 0.7,
+          "rescued_by": "opus",
+          "rescued_ok": true
+        }
+      ]
+    },
+    {
+      "model": "omr",
+      "versions": [
+        "fiction-omr-v1"
+      ],
+      "runs": 3,
+      "issues": {
+        "reussi": 1,
+        "echec": 1,
+        "attente": 0,
+        "autre": 1,
+        "en_cours": 0
+      },
+      "first_pass": {
+        "ok": 1,
+        "judged": 2
+      },
+      "rescued": 0,
+      "rescued_ok": 0,
+      "cost_usd": null,
+      "saving_usd": null,
+      "runs_unpriced": 3,
+      "failed": []
+    },
+    {
+      "model": "opus",
+      "versions": [
+        "fiction-opus-v1"
+      ],
+      "runs": 3,
+      "issues": {
+        "reussi": 2,
+        "echec": 0,
+        "attente": 0,
+        "autre": 0,
+        "en_cours": 1
+      },
+      "first_pass": {
+        "ok": 2,
+        "judged": 2
+      },
+      "rescued": 0,
+      "rescued_ok": 0,
+      "cost_usd": 8,
+      "saving_usd": -1,
+      "runs_unpriced": 0,
+      "failed": []
+    }
+  ],
+  "health": {
+    "deciders": [
+      {
+        "decider": "jev",
+        "runs": 7,
+        "confidence_median": 0.72,
+        "confidence_min": 0.51
+      },
+      {
+        "decider": "imajev",
+        "runs": 3,
+        "confidence_median": 0.8,
+        "confidence_min": 0.6
+      }
+    ],
+    "undecided": {
+      "runs": 2,
+      "kept": 1,
+      "fallback": 1
+    },
+    "errors": [
+      {
+        "decider": "jev",
+        "cause": "transport",
+        "runs": 1
+      }
+    ]
+  },
+  "comparison": {
+    "before": {
+      "start": 1765153200,
+      "end": 1765758000
+    },
+    "profiles": [
+      "builder"
+    ],
+    "levels": [
+      {
+        "level": "simple",
+        "before": {
+          "runs": 4,
+          "first_pass": {
+            "ok": 3,
+            "judged": 4
+          },
+          "cost_usd": 2
+        },
+        "after": {
+          "runs": 6,
+          "first_pass": {
+            "ok": 4,
+            "judged": 5
+          },
+          "cost_usd": 1
+        }
+      }
+    ],
+    "without_level": {
+      "before": 0,
+      "after": 0
+    }
+  }
+}

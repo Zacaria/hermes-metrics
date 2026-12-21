@@ -19,6 +19,7 @@ sys.path.insert(0, str(_dashboard))
 import hm_summary as aggregation
 import hm_activity as activity
 import hm_insights as insights
+import hm_routing as routing
 
 router = APIRouter()
 
@@ -44,6 +45,13 @@ def get_insights(days: str = '7'):
     if days not in ('1', '7', '30', '90'):
         raise HTTPException(status_code=422, detail='days must be 1, 7, 30 or 90')
     return insights.get_cached(int(days))
+
+
+@router.get('/routing')
+def get_routing(days: str = '7', project: str = None):
+    if days not in ('1', '7', '30', '90'):
+        raise HTTPException(status_code=422, detail='days must be 1, 7, 30 or 90')
+    return routing.get_cached(int(days), project)
 
 
 @router.get('/health')

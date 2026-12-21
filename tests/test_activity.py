@@ -1,4 +1,5 @@
 import sqlite3
+import threading
 import time
 
 from fastapi import FastAPI
@@ -89,6 +90,9 @@ def test_activity_http_validation(tmp_path, monkeypatch):
         assert response.status_code == 200 and response.json()['warming'] is True
         # Hermes' plugin host decodes bodies but keeps Content-Encoding: the plugin must never set it.
         assert 'content-encoding' not in response.headers and response.json()['goals']['parallelism'] == 1.5
+    # The refresh thread resolves its cache path late: let it finish, or it writes into the next test's cache.
+    for t in threading.enumerate():
+        if t.name == 'metrics-activity': t.join(5)
 
 
 def test_cache_does_not_replace_complete_with_partial(tmp_path, monkeypatch):

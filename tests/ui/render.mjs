@@ -7,6 +7,7 @@ const React=require('react'), {renderToStaticMarkup}=require('react-dom/server')
 const fixture=JSON.parse(readFileSync(new URL('../fixtures/summary.sample.json',import.meta.url)));
 const activity=JSON.parse(readFileSync(new URL('../fixtures/activity.sample.json',import.meta.url)));
 const insights=JSON.parse(readFileSync(new URL('../fixtures/insights.sample.json',import.meta.url)));
+const routing=JSON.parse(readFileSync(new URL('../fixtures/routing.sample.json',import.meta.url)));
 const source=readFileSync(new URL('../../dashboard/dist/index.js',import.meta.url),'utf8');
 let Page;
 const location={search:'',href:'http://localhost/consommation',hash:'',pathname:'/consommation'};
@@ -32,7 +33,7 @@ for(const tab of ['flux','agents','autonomie','objectifs','resultats','consommat
   for(const name of ['Parallélisme moyen','Demandes sans intervention','Bloqué sans autre travail','Cartes livrées'])assert.ok(html.includes(name),name);
 }
 const band=search=>{location.search=search;return renderToStaticMarkup(React.createElement(Page,{initialData:fixture,initialActivity:activity})).match(/<section class="hm-figures" aria-label="Chiffres clés">.*?<\/section>/)[0];};
-assert.equal((band('').match(/<button /g)||[]).length,11);
+assert.equal((band('').match(/<button /g)||[]).length,12);
 assert.match(band(''),/aria-label="Parallélisme moyen : .*?, ouvrir le détail"/);
 assert.match(band(''),/[▲▼=]/);
 const comparison=structuredClone(fixture);comparison.overview.units.previous=1000;comparison.overview.tokens.previous=comparison.overview.tokens.value;comparison.overview.api_cost_usd.previous=2000;
@@ -88,4 +89,13 @@ assert.match(renderToStaticMarkup(React.createElement(Page,{initialData:fixture,
 const oldBackend=structuredClone(insights);delete oldBackend.facts;const oldHtml=renderToStaticMarkup(React.createElement(Page,{initialData:fixture,initialInsights:oldBackend}));
 assert.match(oldHtml,/id="hm-analyse"[^]*Cette partie s’affichera au prochain redémarrage de Hermes\./);assert.doesNotMatch(oldHtml,/Rien sur ce filtre/);
 console.log('PASS activity metrics and charts');
+location.search='?tab=consommation&routage=haiku';
+const routingHtml=renderToStaticMarkup(React.createElement(Page,{initialData:fixture,initialRouting:routing}));
+for(const text of ['Routage','Économie du routeur','Opus → Haiku','OMR','Plan incomplet','La tâche semblait simple','Santé du routeur','Avant et après le routeur'])assert.ok(routingHtml.includes(text),text);
+const noRouting=structuredClone(routing);noRouting.runs=0;noRouting.since=null;noRouting.saving.saving_usd=null;noRouting.points=[];
+assert.match(renderToStaticMarkup(React.createElement(Page,{initialData:fixture,initialRouting:noRouting})),/Aucun run routé pour l’instant/);
+const nullRouting=structuredClone(routing);nullRouting.points.forEach(p=>p[1]=null);nullRouting.saving.saving_usd=null;
+assert.match(renderToStaticMarkup(React.createElement(Page,{initialData:fixture,initialRouting:nullRouting})),/Économie cumulée<\/h3><p class="hm-muted">non mesuré/);
+const missingHtml=renderToStaticMarkup(React.createElement(Page,{initialData:fixture}));assert.match(missingHtml,/Chargement du routage/);
+console.log('PASS routing full, empty, unpriced and absent');
 location.search='';const beforeRestart=structuredClone(fixture);delete beforeRestart.projects;delete beforeRestart.levels_total;const beforeRestartHtml=renderToStaticMarkup(React.createElement(Page,{initialData:beforeRestart,initialActivity:activity}));assert.match(beforeRestartHtml,/La liste des projets s’affichera au prochain redémarrage de Hermes/);assert.doesNotMatch(beforeRestartHtml,/Aucun projet ne correspond|0 simples/);console.log('PASS rack before backend restart');

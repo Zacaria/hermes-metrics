@@ -114,3 +114,53 @@ Lecture seule. `days` vaut 7 par défaut ; toute autre valeur entière donne HTT
 Les lignes `cards.rows` utilisent `cards.columns` ; leur `project` vient du dossier de la carte, indépendamment du projet d'une session liée. Les projets des unités précédentes sont également disponibles dans `previous_units`.
 
 `fine` compte les tokens des appels enregistrés par le plugin, par tranche de 300 secondes ; `fine_since` indique le premier appel enregistré ou `null`. `daily` est horaire pour un jour, quotidien sinon, et suit l'attribution de `summary` ; les modèles hors des six premiers y sont regroupés sous `Autres`. Dans les deux séries, chaque point est `[epoch, [tokens par modèle]]`, selon l'ordre de `models`. Les objectifs sont configurables dans les réglages du plugin. La réponse n'est pas compressée par le plugin (90 jours ≈ 6 Mo de JSON) : l'hôte de plugins de Hermes décompresse la réponse tout en gardant l'en-tête `Content-Encoding`, et le navigateur la refusait (`ERR_CONTENT_DECODING_FAILED`). La compression revient au proxy devant Hermes. Cache de 180 secondes : `warming` signale un calcul en cours ou une réponse périmée ; un résultat partiel ne remplace pas un résultat complet.
+
+## `GET routing?days=1|7|30|90&project=<nom>`
+
+Lecture seule. Mesure le routeur de modèles du plugin `hermes-kanban-manager` : à chaque lancement d'une carte, il écrit un événement `model_routed` (`task_events.run_id` → `task_runs.id`) avec le modèle choisi, le décideur et sa raison. `days` vaut 7 par défaut, toute autre valeur que 1, 7, 30 ou 90 donne HTTP 422. `project` est facultatif et limite tous les chiffres à un projet.
+
+```json
+{
+  "generated_at": 1766190000, "warming": false, "errors": [],
+  "period": {"days": 7, "start": 1765585200, "end": 1766190000},
+  "since": 1766100000,
+  "runs": 120,
+  "issues": {"reussi": 90, "echec": 6, "attente": 14, "autre": 7, "en_cours": 3},
+  "flows": [{"profile_model": "opus", "model": "haiku", "runs": 40,
+             "issues": {"reussi": 30, "echec": 3, "attente": 5, "autre": 1, "en_cours": 1}}],
+  "saving": {"saving_usd": 210.5, "actual_usd": 300.0, "profile_usd": 510.5, "net_usd": 205.0,
+             "runs_priced": 110, "runs_unpriced": 10},
+  "points": [[1766098800, 12.5, 1, 0]],
+  "first_pass": {"ok": 80, "judged": 90},
+  "models": [{"model": "haiku", "versions": ["claude-haiku-5-5"], "runs": 40,
+              "issues": {"reussi": 30, "echec": 3, "attente": 5, "autre": 1, "en_cours": 1},
+              "first_pass": {"ok": 28, "judged": 31}, "rescued": 2, "rescued_ok": 1,
+              "cost_usd": 4.2, "saving_usd": 120.0, "runs_unpriced": 1,
+              "failed": [{"board": "atelier", "task_id": "t_1", "title": "Carte", "project": "Atelier",
+                          "profile": "builder", "started_at": 1766100000, "outcome": "blocked",
+                          "detail": "Accès manquant", "decider": "jev", "reason": "haiku p=0.62",
+                          "confidence": 0.62, "rescued_by": "opus", "rescued_ok": true}]}],
+  "health": {"deciders": [{"decider": "jev", "runs": 100, "confidence_median": 0.71, "confidence_min": 0.5}],
+             "undecided": {"runs": 12, "kept": 9, "fallback": 3},
+             "errors": [{"decider": "imajev", "cause": "transport", "runs": 10}]},
+  "comparison": {"before": {"start": 1765495200, "end": 1766100000}, "profiles": ["builder", "default"],
+                 "levels": [{"level": "simple",
+                             "before": {"runs": 50, "first_pass": {"ok": 40, "judged": 45}, "cost_usd": 1.2},
+                             "after": {"runs": 60, "first_pass": {"ok": 50, "judged": 55}, "cost_usd": 0.4}}],
+                 "without_level": {"before": 2, "after": 1}}
+}
+```
+
+Définitions :
+
+- **Run routé** : run commencé dans la période et portant un `model_routed` dont le décideur n'est pas `release` (ce dernier rend seulement la carte à la relecture). Un run compte une fois, avec son dernier événement. `runs` est donc égal à un `count(DISTINCT run_id)` direct sur les boards. `since` est la date du premier `model_routed`, tous boards confondus, ou `null`.
+- **Modèles** : regroupés par famille (`haiku`, `sonnet`, `opus`, `fable`, `omr` pour la passerelle Open Model Router), les versions exactes étant dans `versions`. Le modèle du profil est celui de la configuration actuelle du profil, car l'événement ne le garde pas ; quand le routeur a gardé le modèle du profil, c'est celui de l'événement. Inconnu : `null`.
+- **Issue** : `reussi` (terminé, relecture demandée ou rendue), `echec` (planté, délai dépassé, blocage `capability` ou `transient`), `attente` (blocage `needs_input` : la carte attend Zacaria, ce n'est pas un échec), `en_cours`, `autre` (planifié, dépendance, repris, limite de quota, blocage sans motif enregistré, run jamais lancé). Seuls `reussi` et `echec` sont jugés.
+- **Réussite au premier passage** : pour chaque carte, son premier run jugé, attribué au modèle de ce run. Une relecture demandée puis suivie de corrections demandées compte comme un échec du premier passage.
+- **Rattrapage** : run en échec suivi, avant toute réussite de la carte, d'un run sur une famille plus forte (`haiku` < `sonnet` = `omr` < `opus` < `fable`). `rescued_ok` : cette relance a réussi.
+- **Économie** (estimation) : prix des mêmes tokens au tarif du modèle du profil, moins le coût réel du run ; zéro quand la famille est la même, négatif quand le routeur a choisi plus cher. `net_usd` retire l'économie des runs rattrapés et leur coût, puisque le travail a été refait. Un run sans session liée ou sans tarif connu (`omr/economy`) n'entre pas dans les sommes et compte dans `runs_unpriced`. Les sous-agents lancés par le run ne sont pas compris. Sommes `null` si aucun run n'est chiffré.
+- `points` : `[début de tranche, économie cumulée, échecs cumulés, rattrapages cumulés]`, par heure pour un jour, par jour de Paris sinon.
+- **Santé** : `undecided` compte les runs où aucun décideur n'a répondu : `fallback` (repli Sonnet) ou `kept` (modèle du profil gardé). `cause` vaut `confiance` (réponse sous le seuil), `transport`, `delai`, `reponse` (réponse invalide) ou `autre`.
+- **Avant/après** : `after` = runs routés de la période, `before` = runs des mêmes profils pendant la même durée juste avant `since`, à niveau égal (règle des six points). `cost_usd` est le coût moyen des runs chiffrés. Il n'y a pas de groupe témoin.
+
+Une mesure absente vaut `null`, jamais 0. Cache de 180 secondes, `warming` comme pour `insights`.

@@ -7,7 +7,7 @@
 **Know where every token goes.**
 Tokens, API-equivalent cost and the work behind them, per model, project and task, inside [Hermes Agent](https://hermes-agent.nousresearch.com/docs).
 
-![version](https://img.shields.io/badge/version-0.5.1-ffe6cb?labelColor=041c1c)
+![version](https://img.shields.io/badge/version-0.6.0-ffe6cb?labelColor=041c1c)
 ![Hermes plugin](https://img.shields.io/badge/Hermes-plugin-ffe6cb?labelColor=041c1c)
 ![licence](https://img.shields.io/badge/licence-MIT-ffe6cb?labelColor=041c1c)
 
@@ -61,13 +61,13 @@ The tab brings together tokens per model, units of work and their level, and the
 
 ### Exploring activity
 
-The header shows the plugin version ("v0.5.1"), read from the bundle the page loaded: after a reload, it proves the new version is running. **Flux**, **Agents**, **Autonomie** and **Résultats** each have their own view. Manual approvals have been recorded since 0.3.0: the rule and the choice only, never the command.
+The header shows the plugin version ("v0.6.0"), read from the bundle the page loaded: after a reload, it proves the new version is running. **Flux**, **Agents**, **Autonomie** and **Résultats** each have their own view. Manual approvals have been recorded since 0.3.0: the rule and the choice only, never the command.
 
 The banner also shows parallelism, autonomy, blocked time and delivered cards; the **Modèles** selector switches the chart metric.
 
 In **Modèles**, dragging across the columns selects a range; "Retour" and "Période entière" go back. The range filters the charts and the work list, not the key figures. Hourly or five-minute detail depends on data recorded since installation. **Travail** shows parallelism, units of work and their estimated duration and cost. In "Durée et coût", each dot is a unit: hover (or tap on mobile) shows its title, model, duration and cost; the 10 most expensive and the 10 longest are circled and named in the tooltip. Beyond 2,000 units, overlapping dots (same 3 px cell) are grouped behind the most expensive one, whose tooltip lists the others. **Objectifs** compares each indicator with the previous period and with the thresholds set in Plugins › Consommation › Réglages; a missing measure reads "non mesuré".
 
-## Usage views (0.5.1)
+## Usage views (0.6.0)
 
 The key figures include cache reuse and cost per million tokens, compared with the previous period. Improvement leads appear under the key figures and link to the matching detail.
 

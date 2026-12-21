@@ -14,6 +14,8 @@ def test_remount_reloads_local_aggregation(tmp_path, monkeypatch):
     summary.write_text("def get_cached(days): return {'revision': 'first'}\n")
     activity = tmp_path / 'hm_activity.py'
     activity.write_text("def get_cached(days): return {'revision': 'first'}\n")
+    (tmp_path / 'hm_insights.py').write_text("def get_cached(days): return {}\n")
+    (tmp_path / 'hm_routing.py').write_text("def get_cached(days, project=None): return {}\n")
     monkeypatch.syspath_prepend(str(tmp_path))
 
     def mount():
@@ -62,6 +64,8 @@ def test_http_validation_and_health(tmp_path, monkeypatch):
         assert client.get('/api/plugins/hermes-metrics/health').json() == {'ok': True, 'version': json.loads((Path(__file__).resolve().parents[1] / 'dashboard/manifest.json').read_text())['version']}
         assert client.get('/api/plugins/hermes-metrics/summary?days=2').status_code == 422
         assert client.get('/api/plugins/hermes-metrics/summary?days=7').status_code == 200
+        assert client.get('/api/plugins/hermes-metrics/routing?days=2').status_code == 422
+        assert client.get('/api/plugins/hermes-metrics/routing?days=7&project=fiction-boreale').status_code == 200
 
 
 def test_registration_hooks_record_metadata(tmp_path, monkeypatch):
