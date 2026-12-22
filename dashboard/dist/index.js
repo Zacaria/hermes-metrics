@@ -322,21 +322,21 @@ var MotionMini=(()=>{var M=Object.defineProperty;var oe=Object.getOwnPropertyDes
       setErrors({});
       // A server still running the previous version of the plugin: say so and stop asking.
       const stop = () => { live = false; timers.forEach(clearTimeout); setOutdated(true); };
-      const load = async (name,setter) => {
+      const load = async (name,setter,initial=true) => {
         try {
           const result = await SDK.fetchJSON(API+name+'?days='+address.days);
           if (!live) return;
           if (result?.contract !== '1') return stop();
           setter(result);
           setErrors(old => ({...old,[name]:null}));
-          if (result.warming) timers.push(setTimeout(() => load(name,setter),5000));
+          if (result.warming) timers.push(setTimeout(() => load(name,setter,false),5000));
         } catch (e) {
           if (!live) return;
           const message = String(e?.message || 'Could not read the data.');
           if (isMissing(e)) return stop();
           setter(null);
           setErrors(old => ({...old,[name]:message}));
-        } finally { if (live && remaining>0 && --remaining===0) setBusy(false); }
+        } finally { if (live && initial && --remaining===0) setBusy(false); }
       };
       load('summary',setSummary); load('insights',setInsights);
       return () => { live = false; timers.forEach(clearTimeout); };
@@ -452,7 +452,8 @@ var MotionMini=(()=>{var M=Object.defineProperty;var oe=Object.getOwnPropertyDes
     useEffect(()=>{if(waiting.length||errors[needs[0]])return;if(arrived.current===viewKey)return;arrived.current=viewKey;const node=panelRef.current;if(!node)return;const runs=enter(node.querySelectorAll('.hm-figure,.hm-table tbody tr,.hm-lead-list li,.hm-task-bar'));const bars=[...node.querySelectorAll('.hm-plot-area svg rect[class*=hm-model-fill],.hm-plot-area svg rect[class*=hm-fill-],.hm-hours span')];bars.forEach((n,i)=>{const a=animate(n,{transform:['scaleY(0)','scaleY(1)']},{duration:.38,delay:Math.min(i*.012,.25),ease:'easeOut'});n.style.transformOrigin='center bottom';a?.finished.then(()=>{n.style.removeProperty('transform');n.style.removeProperty('transform-origin');});runs.push(a);});[...node.querySelectorAll('.hm-cal-column')].forEach((n,i)=>{const a=animate(n,{opacity:[0,1]},{duration:.3,delay:Math.min(i*.008,.3)});a?.finished.then(()=>n.style.removeProperty('opacity'));runs.push(a);});return()=>runs.forEach(a=>a?.cancel());},[viewKey,waiting.length>0,!!errors[needs[0]]]);
     const nextPeriod=[7,30,90].find(n=>n>address.days),hasFilters=!!(address.project||address.model||address.level||address.type||address.q||address.day||address.range);
     const emptyPeriod=address.tab==='costs'?insights?.facts&&!hasFilters&&now.tokens==null:address.tab==='models'||address.tab==='tasks'?summary&&summary.overview?.tasks===0:false;
-    if(!waiting.length&&!errors[needs[0]]&&!address.day){
+    const outsideDay=address.day&&(address.tab==='models'||address.tab==='tasks')&&localTime(shiftDay(address.day,1))<=period.start;
+    if(!waiting.length&&!errors[needs[0]]&&!outsideDay){
       if(emptyPeriod){answer='';content=h(Empty,{action:nextPeriod?'Show the last '+nextPeriod+' days':null,onClick:()=>navigate({days:nextPeriod})},'No usage recorded in the last '+(address.days===1?'24 hours':address.days+' days')+'.');}
       else if(address.tab==='models'&&!scope.length||address.tab==='costs'&&now.tokens==null&&hasFilters||address.tab==='tasks'&&!filtered.length&&hasFilters){answer='';content=h(Empty,{action:'Clear filters',onClick:()=>navigate({project:null,model:null,level:null,type:null,q:'',day:null,range:null})},address.tab==='tasks'?'No task matches these filters.':'No usage matches these filters.');}
       else if(address.tab==='tasks'&&!filtered.length){answer='';content=h(Empty,null,'No usage recorded in the last '+(address.days===1?'24 hours':address.days+' days')+'.');}
@@ -463,7 +464,7 @@ var MotionMini=(()=>{var M=Object.defineProperty;var oe=Object.getOwnPropertyDes
       answer='';
       content=h(Loading,{tab:address.tab,days:address.days,failure:waiting.some(name=>sources[name]?.failure)});
     }
-    const stale=needs.some(name=>sources[name]?.period?.days!=null&&sources[name].period.days!==address.days);
+    const stale=!waiting.length&&needs.some(name=>sources[name]?.period?.days!=null&&sources[name].period.days!==address.days);
     const refreshing=busy&&!waiting.length;
     const panelControls=address.tab!=='costs'||waiting.length||errors[needs[0]]?controls:null;
     function tabKey(e,index) {
