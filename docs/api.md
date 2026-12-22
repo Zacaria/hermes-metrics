@@ -19,7 +19,7 @@ Both main routes answer at once with the last stored result. `warming: true` mea
 | `task_columns`, `tasks` | column names, then one array per task started in the period |
 | `calls` | exact call times from `events.db`: `since`, `bucket_s`, `models`, `points` as `[time, [tokens per model]]` |
 
-Task columns: `kind` (`card`, `subagent`, `chat`), `profile`, `title`, `model`, `level`, `started_at`, `ended_at`, `running`, `active_s`, `tokens`, `cost_usd`, `project`, `board`, `card_id`, `session_id`, `tool_calls`, `api_calls`.
+Task columns: `kind` (`card`, `subagent`, `chat`), `profile`, `title`, `model`, `level`, `started_at`, `ended_at`, `running`, `active_s`, `tokens`, `cost_usd`, `project`, `board`, `card_id`, `session_id`, `tool_calls`, `api_calls`. In the UI, click the card number to copy its full ID for Kanban search.
 
 ## `GET insights?days=7`
 
@@ -45,7 +45,7 @@ Errors for both: 404 missing finding, 409 unknown or expired preview, 422 invali
 
 ## `GET health`
 
-`{"ok": true, "version": "0.11.2"}`
+`{"ok": true, "version": "0.11.3"}`
 
 ## Files
 

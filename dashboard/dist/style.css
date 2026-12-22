@@ -212,14 +212,13 @@ a[href$="/usage"]:not([href*="://"])::before{content:"";width:.875rem;height:.87
 .hm-root .hm-lead-actions>button,.hm-root .hm-dialog button{display:inline-flex;align-items:center;justify-content:center;min-height:30px;padding:3px 10px;border:1px solid var(--hm-line);border-radius:6px;background:var(--hm-card);color:var(--hm-text);font:inherit;white-space:nowrap}
 .hm-root .hm-lead-actions>button:hover,.hm-root .hm-dialog button:hover{border-color:var(--hm-text)}
 .hm-root .hm-lead-actions>.hm-primary,.hm-root .hm-dialog .hm-primary{border-color:var(--hm-text);background:var(--hm-text);color:var(--background-base,var(--background))}
-.hm-root .hm-fix{white-space:normal}
-.hm-root .hm-copy-wrap{display:inline;white-space:normal}
-.hm-root .hm-card-id{font:inherit;color:var(--hm-text);background:transparent;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere;word-break:break-all;text-align:left}
-.hm-root .hm-copy-status:not(:empty){margin-left:4px;color:var(--hm-soft);font-size:12px}
-.hm-root .hm-gantt-row.hm-gantt-card,.hm-root .hm-gantt-sessions .hm-gantt-row.hm-gantt-card{height:auto;min-height:44px}
-.hm-root .hm-gantt-row.hm-gantt-card>span{white-space:normal;overflow:visible}
-.hm-root .hm-gantt-title{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@media(max-width:640px){.hm-root .hm-card-id{min-height:44px}}
+.hm-root .hm-fix{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.hm-root .hm-card-id,.hm-root .hm-table .hm-card-id{position:relative;display:inline-flex;align-items:center;gap:6px;flex:none;height:24px;min-height:0;padding:2px 6px;border:1px solid var(--hm-line);border-radius:4px;background:transparent;color:var(--hm-soft);font:12px/1 var(--hm-mono);cursor:copy;white-space:nowrap}
+.hm-root .hm-card-id span{min-width:6ch;text-align:left}.hm-root .hm-card-id svg{width:12px;height:12px}.hm-root .hm-card-id:hover{color:var(--hm-accent);border-color:var(--hm-accent)}.hm-root .hm-card-id.copied{color:var(--hm-green);border-color:var(--hm-green)}
+.hm-root .hm-fix-status{display:inline-flex;align-items:center;gap:5px;color:var(--hm-soft);font-size:13px}.hm-root .hm-fix-status svg{width:14px;height:14px}.hm-root .hm-fix-done svg{color:var(--hm-green)}.hm-root .hm-fix-running svg{color:var(--hm-accent)}
+.hm-root .hm-task-line,.hm-root .hm-gantt-row>span{display:flex;align-items:center;gap:6px}.hm-root .hm-task-line .hm-task-label,.hm-root .hm-gantt-title{flex:1;min-width:0}.hm-root .hm-gantt-row>span{overflow:visible}.hm-root .hm-gantt-title{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(min-width:641px){.hm-root .hm-task-line{min-height:3em}.hm-root .hm-gantt-row{grid-template-columns:minmax(0,280px) minmax(0,1fr)}.hm-root .hm-gantt-axis{margin-left:290px}}
+@media(max-width:640px){.hm-root .hm-fix .hm-card-id{height:44px}.hm-root .hm-task-line .hm-card-id,.hm-root .hm-gantt-row .hm-card-id{z-index:2;margin-block:-5px}.hm-root .hm-task-line .hm-card-id::after,.hm-root .hm-gantt-row .hm-card-id::after{content:'';position:absolute;inset:-11px 0}}
 .hm-root .hm-dialog{width:min(680px,calc(100vw - 32px));max-height:min(760px,calc(100dvh - 32px));margin:auto;padding:20px;border:1px solid var(--hm-line);border-radius:12px;background:var(--background-base,var(--background,Canvas));color:var(--hm-text);font-size:14px;text-align:left}
 .hm-root .hm-dialog[open]{display:flex;flex-direction:column;gap:14px}
 .hm-root .hm-dialog::backdrop{background:rgb(0 0 0/.55)}
@@ -236,8 +235,9 @@ a[href$="/usage"]:not([href*="://"])::before{content:"";width:.875rem;height:.87
 .hm-root .hm-dialog-actions button{min-height:36px;padding:5px 16px}
 .hm-root .hm-dialog button:disabled{opacity:.6;cursor:default}
 @media(max-width:640px){.hm-root .hm-lead-gain{grid-column:1/-1;grid-template-columns:minmax(0,1fr) auto;justify-content:stretch;text-align:left}.hm-root .hm-lead-gain>span:only-of-type:nth-child(2){grid-column:1}.hm-root .hm-lead-gain .hm-lead-actions{grid-column:2;grid-row:2/span 2;align-self:center;margin:0}.hm-root .hm-lead-actions>button,.hm-root .hm-dialog button,.hm-root .hm-dialog select{min-height:44px}.hm-root .hm-lead-actions a{display:inline-flex;align-items:center;min-height:44px}.hm-root .hm-dialog{width:calc(100vw - 16px);max-height:calc(100dvh - 16px);padding:16px}.hm-root .hm-dialog-actions button{flex:1}}
+@media(max-width:640px){.hm-root .hm-lead-gain:has(.hm-fix-blocked) .hm-lead-actions{grid-column:1/-1;grid-row:auto;justify-content:flex-start;margin-top:8px}}
 /* Titles on two lines, one session button at the end of each row. */
 .hm-root .hm-task-label{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:break-word}
 @media(min-width:901px){.hm-root .hm-panel .hm-table-sized{table-layout:fixed}.hm-root .hm-panel .hm-table th.hm-session-cell,.hm-root .hm-panel .hm-table td.hm-session-cell{width:36px}.hm-root .hm-panel .hm-table-sized th,.hm-root .hm-panel .hm-table-sized td{vertical-align:middle}}
-@media(min-width:641px){.hm-root .hm-gantt-sessions .hm-gantt-row{grid-template-columns:minmax(0,220px) minmax(0,1fr) 28px;height:28px}.hm-root .hm-gantt-sessions .hm-gantt-axis{margin-right:38px}}
+@media(min-width:641px){.hm-root .hm-gantt-sessions .hm-gantt-row{grid-template-columns:minmax(0,280px) minmax(0,1fr) 28px;height:28px}.hm-root .hm-gantt-sessions .hm-gantt-axis{margin-right:38px}}
 @media(max-width:640px){.hm-root .hm-gantt-sessions .hm-gantt-row{position:relative;min-height:44px;padding-right:52px}.hm-root .hm-gantt-sessions .hm-session-icon{position:absolute;top:0;right:0}.hm-root .hm-gantt-sessions .hm-gantt-axis{margin-right:52px}}

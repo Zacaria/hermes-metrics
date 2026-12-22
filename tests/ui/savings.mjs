@@ -23,7 +23,7 @@ await run([
       const body={days:7,key:'fictional-key',preview:'shown-3',board:'side'};
       assert.deepEqual(server.posts,[{method:'POST',body}]);assert.equal(await dialog.count(),0);assert.equal(await link.evaluate(e=>e===document.activeElement),true);await page.getByText('Queued',{exact:true}).waitFor();
       server.cards={'fictional-key':{board:'fictional',card_id:'t_1234567890abcdef',status:'running'}};await page.getByRole('button',{name:'Refresh',exact:true}).click();await page.getByText('In progress',{exact:true}).waitFor();
-      assert.match(await link.innerText(),/t_1234567890abcdef/);
+      assert.equal(await link.innerText(),'123456');
       if(desktop) assert.deepEqual((await page.evaluate(()=>window.restCalls)).find(c=>c.path==='/fix').options,{method:'POST',body});
       server.cards={};await page.reload();await fix.click();await dialog.locator('pre').waitFor();assert.equal(await board.inputValue(),'side','the last board is remembered');
       assert.deepEqual(errors,[]);

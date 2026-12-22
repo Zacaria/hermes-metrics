@@ -1,6 +1,6 @@
 name: hermes-metrics
 label: Usage
-version: 0.11.2
+version: 0.11.3
 requires_hermes: ">=1.0.4"
 author: Zacaria Chtatar
 description: "Where your tokens go and what they cost: per model, project, day and task."
