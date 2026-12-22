@@ -14,7 +14,6 @@ except ImportError:
 
 LOCK = threading.Lock()
 WORKING = set()
-CACHE = {}
 BUCKETS = summary.BUCKETS
 COLUMNS = ['day', 'hour', 'model', 'project', 'input', 'output', 'cache_read', 'cache_write', 'cost', 'cost_cache_write', 'sessions']
 logger = logging.getLogger(__name__)
@@ -230,8 +229,9 @@ def calculate(days, root=None):
     for row in rows:
         row[8], row[9] = rounded(row[8]), rounded(row[9])
     result['facts'].update(models=list(model_ids), projects=list(project_ids), rows=rows)
-    result['sessions'] = session_list({k: s for k, s in sessions.items() if s['started_at'] >= start}, spent, project_of)
-    result['_leads'] = find_leads(days, start, now, models, projects, result['sessions'])
+    sessions = session_list({k: s for k, s in sessions.items() if s['started_at'] >= start}, spent, project_of)
+    result['_leads'] = find_leads(days, start, now, models, projects, sessions)
+    result['sessions'] = [s for s in sessions if s['subagents'] > 0]
     result['_cheaper'] = cheaper_models(models, routes)
     if core.PRICING_ERRORS:
         result['errors'].append(summary.PRICING_ERROR)
@@ -268,21 +268,12 @@ def present(value, tasks):
 
 def get_cached(days):
     root = summary.root_path()
-    key = (str(root), days)
-    with LOCK:
-        record = CACHE.get(key)
-    stale = not record or time.time() - record[0] > summary.STALE_S
-    if stale:
-        def work():
-            value = calculate(days, root)
-            with LOCK:
-                old = CACHE.get(key)
-                # Same rule as summary.store_summary: one partial result is dropped, a second one is shown.
-                if old and value['errors'] and not old[1]['errors'] and not old[1].get('_held'):
-                    value = dict(old[1], _held=True)
-                CACHE[key] = (time.time(), value)
-        summary.refresh(WORKING, LOCK, 'insights', key, 'metrics-insights', work)
+    key = (str(root), str(summary.cache_path(root)), days)
+    cached, fresh = summary.stored_summary(days, root, table='insights')
+    if not fresh:
+        summary.refresh(WORKING, LOCK, 'insights', key, 'metrics-insights',
+                        lambda: summary.store_summary(days, root, calculate(days, root), table='insights'))
     # This also starts the summary calculation when needed: one lead comes from its tasks.
     tasks = summary.get_cached(days)
-    value = dict(record[1], warming=stale or tasks['warming']) if record else empty(days, root)
+    value = dict(cached, warming=not fresh or tasks['warming']) if cached else empty(days, root)
     return summary.response(present(value, tasks), 'insights', key, LOCK)

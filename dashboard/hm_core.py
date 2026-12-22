@@ -166,7 +166,7 @@ def _inside(path, folder):
 def project_index(root):
     """Everything project_name() needs, read once per calculation from projects.db and all boards."""
     root = Path(root)
-    index = {'root': str(root), 'names': [], 'by_id': {}, 'folders': [], 'segments': {}, 'cards': {}, 'worktrees': [], 'memo': {}}
+    index = {'root': str(root), 'names': [], 'by_id': {}, 'folders': [], 'segments': {}, 'cards': {}, 'worktrees': {}, 'memo': {}}
     rows = []
     if (root / 'projects.db').exists():
         try:
@@ -214,10 +214,11 @@ def project_index(root):
                         holder = os.path.dirname(os.path.normpath(os.path.expanduser(workspace)))
                         if os.path.basename(holder) == '.worktrees':
                             holder = os.path.dirname(holder)
-                        index['worktrees'].append((_real(workspace), os.path.basename(holder)))
+                        name = os.path.basename(holder)
+                        if name:
+                            index['worktrees'].setdefault(_real(workspace), name)
         except sqlite3.Error:
             pass  # the summary reports the unreadable board
-    index['worktrees'].sort(key=lambda x: -len(x[0]))
     return index
 
 
@@ -241,9 +242,15 @@ def _project_name(path, index):
         for segment in reversed(candidate.split(os.sep)):
             if segment in index['segments']:
                 return index['segments'][segment]
-    for workspace, name in index['worktrees']:
-        if name and _inside(real, workspace):
+    workspace = real
+    while True:
+        name = index['worktrees'].get(workspace)
+        if name:
             return name
+        parent = os.path.dirname(workspace)
+        if parent == workspace:
+            break
+        workspace = parent
     for base, candidate in ((os.path.normpath(index['root']), path), (os.path.realpath(index['root']), real)):
         kanban = os.path.join(base, 'kanban')
         if _inside(candidate, kanban) and 'workspaces' in candidate[len(kanban):].split(os.sep):

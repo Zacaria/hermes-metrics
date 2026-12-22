@@ -55,11 +55,9 @@ def test_facts_sessions_and_contract_keys(tmp_path):
     assert sum(r['input'] for r in rows) == 5_000_042 and sum(r['sessions'] for r in rows) == 5
     assert sum(r['cost'] or 0 for r in rows) == 80 and sum(r['cost_cache_write'] or 0 for r in rows) == 10
     assert [(r['cost'], r['cost_cache_write']) for r in rows if r['model'] == 1] == [(None, None)]
-    root, continued, odd = result['sessions']
+    (root,) = result['sessions']
     assert root['session_id'] == 'root' and root['subagents'] == 2
     assert (root['own_cost_usd'], root['subagents_cost_usd'], root['total_cost_usd'], root['tokens']) == (40, 30, 70, 7_000_000)
-    assert continued['session_id'] == 'continued' and continued['subagents'] == 0 and continued['subagents_cost_usd'] == 0
-    assert (odd['own_cost_usd'], odd['total_cost_usd'], odd['tokens']) == (None, None, 42)
     assert set(root) == {'session_id', 'title', 'profile', 'source', 'model', 'project', 'started_at', 'own_cost_usd',
                          'subagents_cost_usd', 'subagents', 'total_cost_usd', 'tokens'}
 
@@ -78,7 +76,7 @@ def test_facts_cover_370_local_days(tmp_path, monkeypatch):
     rows = result['facts']['rows']
     assert result['timezone'] == 'Pacific/Auckland' and sum(r[4] for r in rows) == 40
     assert rows[0][:2] == [int(midnight), 1]
-    assert [s['session_id'] for s in result['sessions']] == ['now']
+    assert result['sessions'] == []
 
 
 def test_cache_project_and_subagent_leads(tmp_path):
@@ -171,7 +169,7 @@ def test_cold_start_keeps_the_simple_tasks_lead(tmp_path):
 
 
 def test_insights_stay_warming_while_the_summary_is_calculated(tmp_path, monkeypatch):
-    monkeypatch.setattr(insights, 'CACHE', {(str(tmp_path), 7): (time.time(), insights.calculate(7, tmp_path))})
+    summary.store_summary(7, tmp_path, insights.calculate(7, tmp_path), table='insights')
     monkeypatch.setattr(summary, 'get_cached', lambda days: summary.empty(days, tmp_path))
     assert insights.get_cached(7)['warming'] is True
 
@@ -183,8 +181,28 @@ def test_unreadable_database_and_price_table_are_reported(tmp_path, monkeypatch)
     monkeypatch.setattr(hm_core, '_pricing_table', lambda: (_ for _ in ()).throw(ImportError('hermes_yaml')))
     result = insights.calculate(7, tmp_path)
     assert result['errors'] == ['Unreadable session database: ' + str(tmp_path / 'state.db'), summary.PRICING_ERROR]
-    assert result['sessions'][0]['profile'] == 'builder' and result['sessions'][0]['total_cost_usd'] is None
+    assert result['sessions'] == []
     assert result['facts']['rows'][0][4] == 4 and result['facts']['rows'][0][8] is None
+
+
+def test_insights_persist_restart_and_hold(tmp_path, monkeypatch):
+    value = insights.empty(7, tmp_path)
+    value.update(warming=False, _leads=[insights.lead(10, 'a', 'text', 'action', {})], _cheaper={'big': ('small', .5)})
+    summary.store_summary(7, tmp_path, value, table='insights')
+    broken = dict(value, errors=['failure'])
+    summary.store_summary(7, tmp_path, broken, table='insights')
+    cached, fresh = summary.stored_summary(7, tmp_path, table='insights')
+    assert fresh and not cached['errors']
+    assert cached['_cheaper']['big'] == ['small', .5]
+    summary.store_summary(7, tmp_path, broken, table='insights')
+    assert summary.stored_summary(7, tmp_path, table='insights')[0]['errors'] == ['failure']
+    summary.store_summary(7, tmp_path, value, table='insights')
+    with summary.cache(tmp_path) as db:
+        db.execute('UPDATE insights SET ts=?', (time.time() - summary.STALE_S - 1,))
+    monkeypatch.setattr(summary, 'refresh', lambda *args: None)
+    monkeypatch.setattr(summary, 'get_cached', lambda days: dict(summary.empty(days, tmp_path), warming=False))
+    result = insights.get_cached(7)
+    assert result['warming'] and result['leads'][0]['id'] == 'a'
 
 
 def test_desktop_fixtures_follow_the_contract():

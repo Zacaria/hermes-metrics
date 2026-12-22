@@ -3,6 +3,7 @@ import json
 import sys
 from pathlib import Path
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import JSONResponse
 
 # Hermes remounts this file but does not evict the helper modules' plain names.
 # Evict only helpers loaded from this plugin, never similarly named modules elsewhere.
@@ -30,12 +31,12 @@ def period(days):
 
 @router.get('/summary')
 def get_summary(days: int = 7):
-    return aggregation.get_cached(period(days))
+    return JSONResponse(aggregation.get_cached(period(days)))
 
 
 @router.get('/insights')
 def get_insights(days: int = 7):
-    return insights.get_cached(period(days))
+    return JSONResponse(insights.get_cached(period(days)))
 
 
 @router.get('/health')

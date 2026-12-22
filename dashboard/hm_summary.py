@@ -108,7 +108,8 @@ def cache(root):
                     db.executescript(
                         'DROP TABLE IF EXISTS turns; DROP TABLE IF EXISTS turns_v2; DROP TABLE IF EXISTS kpis; DROP TABLE IF EXISTS activities;'
                         'CREATE TABLE IF NOT EXISTS turns_v3 (path TEXT, session_id TEXT, activity REAL, data TEXT, PRIMARY KEY(path,session_id));'
-                        'CREATE TABLE IF NOT EXISTS summaries (days INTEGER PRIMARY KEY, ts REAL, data TEXT);')
+                        'CREATE TABLE IF NOT EXISTS summaries (days INTEGER PRIMARY KEY, ts REAL, data TEXT);'
+                        'CREATE TABLE IF NOT EXISTS insights (days INTEGER PRIMARY KEY, ts REAL, data TEXT);')
                     break
                 except sqlite3.OperationalError as error:
                     if 'locked' not in str(error) or attempt == 99:
@@ -416,10 +417,13 @@ def calculate(days, root=None):
                 tokens=round(tokens * share) if tokens is not None and share is not None else None,
                 cost_usd=cost * share if cost is not None and share is not None else None))
 
-    by_profile = collections.defaultdict(list)
+    by_cwd, by_title = collections.defaultdict(list), collections.defaultdict(list)
     for s in period.values():
         if s.get('source') == 'kanban':
-            by_profile[s['profile']].append(s)
+            if s.get('cwd'):
+                by_cwd[(s['profile'], s['cwd'])].append(s)
+            if s.get('title'):
+                by_title[(s['profile'], s['title'])].append(s)
     for board, path in hm_core.kanban_boards(root):
         try:
             with ro(path) as db:
@@ -435,7 +439,11 @@ def calculate(days, root=None):
             # A quota wall or an operator reclaim is not work by the model: the card is requeued and runs again.
             if (run['outcome'] or run['status']) in ('rate_limited', 'reclaimed'):
                 continue
-            match = hm_core.link_kanban_session(dict(run, cwd=run['workspace_path']), by_profile.get(run['profile'], []))
+            candidates = by_cwd.get((run['profile'], run['workspace_path']), []) if run['workspace_path'] else []
+            titles = by_title.get((run['profile'], run['title']), []) if run['title'] else []
+            seen = {id(s) for s in candidates}
+            candidates = candidates + [s for s in titles if id(s) not in seen]
+            match = hm_core.link_kanban_session(dict(run, cwd=run['workspace_path']), candidates)
             # A card closed by hand leaves a run of no duration that no agent worked on.
             if not match and run['ended_at'] is not None and run['ended_at'] - run['started_at'] < 5:
                 continue
@@ -490,13 +498,13 @@ def calculate(days, root=None):
     return result
 
 
-def stored_summary(days, root):
+def stored_summary(days, root, table='summaries'):
     """(last stored payload of this period or None, whether it is still fresh)."""
     try:
         path = cache_path(root)
         if path.exists():
             with ro(path) as c:
-                row = c.execute('SELECT ts,data FROM summaries WHERE days=?', (days,)).fetchone()
+                row = c.execute(f'SELECT ts,data FROM {table} WHERE days=?', (days,)).fetchone()
             if row:
                 value = json.loads(row[1])
                 if value.get('contract') == CONTRACT:
@@ -507,16 +515,16 @@ def stored_summary(days, root):
     return None, False
 
 
-def store_summary(days, root, value):
+def store_summary(days, root, value, table='summaries'):
     """Store a payload. The first partial one after a complete one is dropped, in case the error is passing."""
     with contextlib.closing(cache(root)) as c:
         if value['errors']:
-            row = c.execute('SELECT data FROM summaries WHERE days=?', (days,)).fetchone()
+            row = c.execute(f'SELECT data FROM {table} WHERE days=?', (days,)).fetchone()
             old = json.loads(row[0]) if row else {}
             if old.get('contract') == CONTRACT and not old.get('errors') and not old.get('held'):
                 # Stamped as fresh, so that a lasting error is retried after STALE_S and not on every request.
                 value = dict(old, held=True)
-        c.execute('INSERT OR REPLACE INTO summaries VALUES(?,?,?)', (days, time.time(), json.dumps(value)))
+        c.execute(f'INSERT OR REPLACE INTO {table} VALUES(?,?,?)', (days, time.time(), json.dumps(value)))
 
 
 def get_cached(days):

@@ -41,7 +41,7 @@ def join(threads):
 
 @pytest.mark.parametrize('path', ['plugin.yaml', 'dashboard/manifest.json', 'dashboard/dist/index.js', 'desktop/plugin.js'])
 def test_release_version(path):
-    assert '0.10.3' in (Path(__file__).resolve().parents[1] / path).read_text()
+    assert '0.10.4' in (Path(__file__).resolve().parents[1] / path).read_text()
 
 
 @pytest.mark.parametrize('module,kind', [(summary, 'summary'), (insights, 'insights')])
@@ -59,7 +59,7 @@ def test_failure_retry_and_success(tmp_path, monkeypatch, threads, module, kind)
     assert failed['warming'] and failed['failure'] == 'The calculation failed (RuntimeError: test failure). Retrying automatically.'
     assert failed['failure'] in failed['errors']
     assert len(calls) == 1
-    key = (str(tmp_path), 1) if kind == 'insights' else (str(tmp_path), str(tmp_path / 'cache' / 'cache.db'), 1)
+    key = (str(tmp_path), str(tmp_path / 'cache' / 'cache.db'), 1)
     summary.FAILURES[(kind, key)] = (time.time() - summary.RETRY_S - 1, failed['failure'])
     value = module.empty(1, tmp_path) if kind == 'summary' else module.empty(1)
     value['warming'] = False

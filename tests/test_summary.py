@@ -155,6 +155,29 @@ def test_default_board_and_other_boards_give_card_tasks(tmp_path):
     assert (running['board'], running['running'], running['ended_at'], running['project']) == ('side', True, None, 'other')
 
 
+def test_link_candidates_are_indexed_without_losing_matches(tmp_path, monkeypatch):
+    now = time.time()
+    state = make_state(tmp_path / 'profiles/builder/state.db')
+    other = make_state(tmp_path / 'profiles/other/state.db')
+    for sid, cwd, title in [('cwd', '/a', 'other'), ('title', '/b', 'Title'), ('both', '/c', 'Both'),
+                            ('amb1', '/d', 'x'), ('amb2', '/e', 'Ambiguous'), ('irrelevant', '/z', 'z')]:
+        add_session(state, sid, now - 50, source='kanban', cwd=cwd, title=title)
+    add_session(other, 'foreign', now - 50, source='kanban', cwd='/a', title='Cwd')
+    board = make_board(tmp_path / 'kanban.db')
+    for ident, cwd, title in [('a', '/a', 'Cwd'), ('b', '/none', 'Title'), ('c', '/c', 'Both'), ('d', '/d', 'Ambiguous')]:
+        insert(board, 'tasks', id=ident, title=title, workspace_path=cwd)
+        insert(board, 'task_runs', task_id=ident, profile='builder', status='done', started_at=now - 100, ended_at=now - 10)
+    seen = []
+    original = hm_core.link_kanban_session
+    def link(run, candidates):
+        seen.append((run['title'], [s['id'] for s in candidates]))
+        return original(run, candidates)
+    monkeypatch.setattr(hm_core, 'link_kanban_session', link)
+    rows = {r['card_id']: r['session_id'] for r in tasks(summary.calculate(7, tmp_path))}
+    assert rows == {'a': 'cwd', 'b': 'title', 'c': 'both', 'd': None}
+    assert dict(seen) == {'Cwd': ['cwd'], 'Title': ['title'], 'Both': ['both'], 'Ambiguous': ['amb1', 'amb2']}
+
+
 def test_timezone_precedence_and_invalid_fallback(tmp_path, monkeypatch):
     monkeypatch.setenv('TZ', 'America/New_York')
     (tmp_path / 'config.yaml').write_text('timezone: Europe/London\n')
@@ -260,7 +283,7 @@ def test_turns_are_cached_until_the_session_moves(tmp_path, monkeypatch):
     run_sql(tmp_path / 'cache/cache.db', 'CREATE TABLE turns (x)', 'CREATE TABLE turns_v2 (x)', 'CREATE TABLE kpis (x)', 'CREATE TABLE activities (x)')
     first = summary.calculate(7, tmp_path)
     with summary.ro(summary.cache_path(tmp_path)) as db:
-        assert {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")} == {'turns_v3', 'summaries'}
+        assert {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")} == {'turns_v3', 'summaries', 'insights'}
     real = summary.read_session
     monkeypatch.setattr(summary, 'read_session', lambda *a: pytest.fail('cache miss'))
     assert summary.calculate(7, tmp_path)['tasks'] == first['tasks']

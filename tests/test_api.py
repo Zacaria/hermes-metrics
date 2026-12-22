@@ -91,7 +91,7 @@ def test_remount_reloads_local_aggregation(tmp_path, monkeypatch):
         for revision in ('first', 'second version'):
             write(revision)
             mounted = mount()
-            assert mounted.get_summary(7)['revision'] == mounted.get_insights(7)['revision'] == revision
+            assert json.loads(mounted.get_summary(7).body)['revision'] == json.loads(mounted.get_insights(7).body)['revision'] == revision
     finally:
         for name, module in previous.items():
             sys.modules.pop(name, None)
