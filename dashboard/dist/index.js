@@ -103,8 +103,8 @@ var MotionMini=(()=>{var M=Object.defineProperty;var oe=Object.getOwnPropertyDes
     const choose=(col,reverse=false)=>{const next={col,dir:chosen.col===col&&reverse?(chosen.dir==='asc'?'desc':'asc'):(cols[col].type==='num'?'desc':'asc')};if(onSort)onSort(cols[col].key,next.dir);else setLocal(next);};
     const list=sortRows(rows,chosen);
     return h('div',null,h('div',{className:'hm-sortbar'},h('label',null,'Sort by',h('select',{value:chosen.col,onChange:e=>choose(Number(e.target.value))},...cols.map((x,i)=>h('option',{key:i,value:i,disabled:x.sortable===false},x.label)))),h('button',{type:'button',onClick:()=>choose(chosen.col,true)},chosen.dir==='asc'?'Ascending ↑':'Descending ↓')),
-      h('table',{className:'hm-table'},h('thead',null,h('tr',null,...cols.map((x,i)=>h('th',{key:i,scope:'col',className:x.type==='num'?'hm-number':undefined,'aria-sort':x.sortable===false?undefined:chosen.col===i?(chosen.dir==='asc'?'ascending':'descending'):'none','data-tip':x.tip},x.sortable===false?x.label:h('button',{type:'button',className:'hm-sort',onClick:()=>choose(i,true)},x.label,arrows(chosen.col===i,chosen.dir)))))),
-      h('tbody',null,...(expanded?list:list.slice(0,10)).map(({r,i})=>h('tr',{key:i,'data-tip':rowTips[i]||undefined},...r.map((v,j)=>h('td',{key:j,'data-label':cols[j].label,className:cols[j].type==='num'?'hm-number':undefined},cell(v).v)))))),
+      h('table',{className:'hm-table'},h('thead',null,h('tr',null,...cols.map((x,i)=>h('th',{key:i,scope:'col',className:x.type==='num'&&!x.left?'hm-number':undefined,'aria-sort':x.sortable===false?undefined:chosen.col===i?(chosen.dir==='asc'?'ascending':'descending'):'none','data-tip':x.tip},x.sortable===false?x.label:h('button',{type:'button',className:'hm-sort',onClick:()=>choose(i,true)},x.label,arrows(chosen.col===i,chosen.dir)))))),
+      h('tbody',null,...(expanded?list:list.slice(0,10)).map(({r,i})=>h('tr',{key:i,'data-tip':rowTips[i]||undefined},...r.map((v,j)=>h('td',{key:j,'data-label':cols[j].label,className:cols[j].type==='num'&&!cols[j].left?'hm-number':undefined},cell(v).v)))))),
       !expanded&&rows.length>10&&h('button',{type:'button',className:'hm-expand',onClick:()=>setExpanded(true)},'Show '+(rows.length-10)+' more'));
   }
   const useMemo = SDK.React.useMemo;
@@ -209,7 +209,7 @@ var MotionMini=(()=>{var M=Object.defineProperty;var oe=Object.getOwnPropertyDes
   }
   function Figures({items}) {return h('div',{className:'hm-figures'},...items.map(([label,value,sub])=>h('div',{className:'hm-figure hm-static',key:label},h('span',null,label),h('strong',null,value),sub&&h('small',null,sub))));}
   const addCost=(a,b)=>b==null?a:(a??0)+b;
-  function analyse(facts, window, filter) {
+  function analyse(facts, window, filter, calendarEnd=window[1]) {
     facts=facts||{rows:[],models:[],projects:[]}; filter=filter||{};
     const rows=(facts.rows||[]).map(r=>({day:r[0],key:dayKey(r[0]),hour:r[1],at:localTime(dayKey(r[0]),r[1]),model:facts.models[r[2]],project:facts.projects[r[3]],input:r[4],output:r[5],read:r[6],write:r[7],cost:r[8],writeCost:r[9],sessions:r[10]}));
     const matches=(r,skip)=>((skip==='model'||!filter.model||r.model===filter.model)&&(skip==='project'||!filter.project||r.project===filter.project)&&(skip==='day'||!filter.day||r.key===filter.day));
@@ -219,9 +219,26 @@ var MotionMini=(()=>{var M=Object.defineProperty;var oe=Object.getOwnPropertyDes
     const selected=rows.filter(r=>matches(r)&&inWindow(r)),total={tokens:selected.length?selected.reduce((n,r)=>n+tokens(r),0):null,cost:selected.reduce((n,r)=>addCost(n,r.cost),null)};
     const models=group(null,'model'),projectGroups=group(null,'project'),projectTotal=projectGroups.reduce((n,p)=>addCost(n,p.cost),null),projects=projectGroups.map(p=>({...p,share:projectTotal&&p.cost!=null?p.cost/projectTotal:null}));
     const calRows=rows.filter(r=>matches(r,'day')), cal=new Map();for(const r of calRows){const v=cal.get(r.key)||{tokens:0,cost:null};v.tokens+=tokens(r);v.cost=addCost(v.cost,r.cost);cal.set(r.key,v);}
-    const endKey=dayKey(window[1]-1),end=new Date(endKey+'T12:00:00Z');const calendar=Array.from({length:371},(_,i)=>{const d=new Date(end.getTime()-(370-i)*86400000),key=d.toISOString().slice(0,10),value=cal.get(key);return {key,at:localTime(key,12),tokens:value?.tokens||0,cost:value?.cost??null,active:!!value};});
+    const endKey=dayKey(calendarEnd-1),end=new Date(endKey+'T12:00:00Z');const calendar=Array.from({length:371},(_,i)=>{const d=new Date(end.getTime()-(370-i)*86400000),key=d.toISOString().slice(0,10),value=cal.get(key);return {key,at:localTime(key,12),tokens:value?.tokens||0,cost:value?.cost??null,active:!!value};});
     const hours=Array.from({length:24},(_,hour)=>{const rs=selected.filter(r=>r.hour===hour);return {hour,tokens:rs.reduce((n,r)=>n+tokens(r),0),cost:rs.reduce((n,r)=>addCost(n,r.cost),null)};});
     return {models,projects,projectTotal,calendar,hours,total};
+  }
+  // Calendar keys are civil dates; UTC here is only an arithmetic device, not the server zone.
+  const shiftDay=(key,n)=>new Date(Date.parse(key+'T00:00:00Z')+n*86400000).toISOString().slice(0,10);
+  function Calendar({days,metric,selected,period,navigate}) {
+    const last=days.at(-1)?.key;if(!last)return null;
+    const dow=(new Date(last+'T00:00:00Z').getUTCDay()+6)%7, end=shiftDay(last,6-dow), start=shiftDay(end,-370), byKey=new Map(days.map(d=>[d.key,d]));
+    const all=Array.from({length:371},(_,i)=>{const key=shiftDay(start,i);return byKey.get(key)||{key,active:false,tokens:0,cost:null};});
+    const values=all.filter(d=>d.active&&d[metric]!=null&&d[metric]>0).map(d=>d[metric]).sort((a,b)=>a-b);
+    const level=d=>{const v=d[metric];if(!d.active||v==null||v<=0||!values.length)return 0;return 1+[.25,.5,.75].filter(q=>v>values[Math.floor((values.length-1)*q)]).length;};
+    const active=all.filter(d=>d.active), [focus,setFocus]=useState(selected||active[0]?.key), ref=useRef(null);
+    const current=dayKey(Date.now()/1000).slice(0,4), label=d=>date(localTime(d.key,12),{month:'short',day:'numeric',...(d.key.slice(0,4)!==current?{year:'numeric'}:{})})+': '+money(d.cost)+' · '+compact(d.tokens)+' tokens';
+    const total=active.reduce((a,d)=>addCost(a,d[metric]),null), busiest=active.filter(d=>d[metric]!=null).sort((a,b)=>b[metric]-a[metric])[0], show=v=>metric==='cost'?money(v):compact(v)+' tokens';
+    const weeks=Array.from({length:53},(_,i)=>all.slice(i*7,i*7+7));
+    const keydown=(e,d)=>{const delta={ArrowLeft:-7,ArrowRight:7,ArrowUp:-1,ArrowDown:1}[e.key];if(!delta)return;e.preventDefault();let i=all.findIndex(x=>x.key===d.key)+delta;while(i>=0&&i<all.length&&!all[i].active)i+=delta;const target=all[i];if(target){setFocus(target.key);[...ref.current.querySelectorAll('[data-day="'+target.key+'"]')].find(n=>n.getClientRects().length)?.focus();}};
+    const week=(w,i)=>h('div',{className:'hm-cal-week',key:w[0].key},...w.map(d=>{const inside=localTime(shiftDay(d.key,1))>period.start&&localTime(d.key)<period.end, cls='hm-cal-cell hm-cal-'+level(d)+(inside?' hm-cal-period':'');return d.active?h('button',{type:'button',key:d.key,className:cls,'data-day':d.key,'data-tip':label(d),'aria-label':label(d),'aria-pressed':selected===d.key,tabIndex:(focus||active[0]?.key)===d.key?0:-1,onFocus:()=>setFocus(d.key),onKeyDown:e=>keydown(e,d),onClick:()=>navigate({day:selected===d.key?null:d.key,range:null})}):h('span',{key:d.key,className:cls,'aria-hidden':true});}));
+    const band=(ws,id)=>h('div',{className:'hm-cal-band',key:id},h('div',{className:'hm-cal-weekdays','aria-hidden':true},...['Mon','','Wed','','Fri','',''].map((x,i)=>h('span',{key:i},x))),h('div',{className:'hm-cal-weeks'},...ws.map((w,i)=>h('div',{className:'hm-cal-column',key:w[0].key},h('span',{className:'hm-cal-month'},w.some(d=>d.key.endsWith('-01'))?date(localTime(w.find(d=>d.key.endsWith('-01')).key,12),{month:'short'}):''),week(w,i)))));
+    return h('section',{className:'hm-calendar',ref,'aria-label':'Usage calendar'},h('p',{className:'hm-cal-summary'},'Year total: '+show(total)+' · Busiest day: '+(busiest?date(localTime(busiest.key,12),{month:'short',day:'numeric'})+' ('+show(busiest[metric])+')':'not measured')),h('div',{className:'hm-cal-wide'},band(weeks,'year')),h('div',{className:'hm-cal-mobile'},...[weeks.slice(39),weeks.slice(26,39),weeks.slice(13,26),weeks.slice(0,13)].map((ws,i)=>band(ws,i))),h('div',{className:'hm-cal-legend'},'Less',...[0,1,2,3,4].map(i=>h('span',{key:i,className:'hm-cal-swatch hm-cal-'+i,'aria-hidden':true})),'More',h('span',{className:'hm-cal-period-key'},'Outlined: selected period')));
   }
   function SubagentTasks({sessions,filter}) {
     const [showAll,setShowAll]=useState(false);
@@ -305,7 +322,7 @@ var MotionMini=(()=>{var M=Object.defineProperty;var oe=Object.getOwnPropertyDes
     },[address.days,retry]);
     function navigate(next,back=zoomHistory,forward=zoomForward) {
       const value = {...address,...next};
-      if (value.days !== address.days) { value.range=null; value.day=null; back=[]; forward=[]; setZoomHistory([]); setZoomForward([]); }
+      if (value.days !== address.days) { value.range=null; if (!Object.prototype.hasOwnProperty.call(next,'day')) value.day=null; back=[]; forward=[]; setZoomHistory([]); setZoomForward([]); }
       setAddress(value); writeAddress(value,{back,forward});
     }
     function selectRange(range) {
@@ -331,8 +348,8 @@ var MotionMini=(()=>{var M=Object.defineProperty;var oe=Object.getOwnPropertyDes
     const range = address.range ? [Math.max(period.start,address.range[0]),Math.min(period.end,address.range[1])] : [period.start,period.end];
     if (range[0]>=range[1]) { range[0]=period.start; range[1]=period.end; }
     if (address.day) {
-      const next=new Date(Date.parse(address.day+'T00:00:00Z')+86400000).toISOString().slice(0,10);
-      range[0]=Math.max(range[0],localTime(address.day)); range[1]=Math.min(range[1],localTime(next));
+      const next=shiftDay(address.day,1);
+      range[0]=localTime(address.day); range[1]=localTime(next);
     }
     const scope = units.filter(u => (!address.project || u.project===address.project) && u.started_at>=range[0] && u.started_at<range[1] && (!address.day || dayKey(u.started_at)===address.day));
     const modelMatches = (actual,wanted) => !wanted || actual===wanted || (actual || '').toLowerCase().includes(wanted.toLowerCase());
@@ -340,7 +357,7 @@ var MotionMini=(()=>{var M=Object.defineProperty;var oe=Object.getOwnPropertyDes
     const sorted = filtered;
     const total = (list,key) => list.some(u=>u[key]!=null) ? list.reduce((n,u)=>n+(u[key]??0),0) : null;
     const cost=total(filtered,'cost_usd');
-    const analysis=analyse(insights?.facts,range,address);
+    const analysis=analyse(insights?.facts,range,address,period.end);
     const oldAnalysis=analyse(insights?.facts,[range[0]-(range[1]-range[0]),range[0]],{project:address.project,model:address.model});
     const groupMetrics = a => {
       const input=a.models.reduce((n,m)=>n+m.input,0), read=a.models.reduce((n,m)=>n+m.read,0), write=a.models.reduce((n,m)=>n+m.write,0);
@@ -369,7 +386,7 @@ var MotionMini=(()=>{var M=Object.defineProperty;var oe=Object.getOwnPropertyDes
         groups.get(key).units.push(u);
       }
       const allCost=total(scope,'cost_usd');
-      content=h(Table,{head:[{label:'Model',key:'model'},{label:'Level',key:'level',type:'num'},{label:'Tasks',key:'tasks',type:'num'},{label:'Cost',key:'cost',type:'num',tip:'What these tokens would cost at API rates'},{label:'Share of spend',key:'share',type:'num'},{label:'Tokens',key:'tokens',type:'num'}],rows:[...groups.values()].map(g=>({...g,cost:total(g.units,'cost_usd')})).sort((a,b)=>(b.cost??-1)-(a.cost??-1)).map(g=>{
+      content=h(Table,{head:[{label:'Model',key:'model'},{label:'Level',key:'level',type:'num',left:true},{label:'Tasks',key:'tasks',type:'num'},{label:'Cost',key:'cost',type:'num',tip:'What these tokens would cost at API rates'},{label:'Share of spend',key:'share',type:'num'},{label:'Tokens',key:'tokens',type:'num'}],rows:[...groups.values()].map(g=>({...g,cost:total(g.units,'cost_usd')})).sort((a,b)=>(b.cost??-1)-(a.cost??-1)).map(g=>{
         const c=g.cost;
         return [val(h('button',{type:'button',onClick:()=>taskFilter({model:g.model,level:g.level,project:address.project})},g.model||'not measured'),g.model),val(h(Level,{level:g.level}),levelNames.indexOf(g.level)<0?null:levelNames.indexOf(g.level)),num(g.units.length,number(g.units.length,0)),costBar(c,Math.max(0,...[...groups.values()].map(x=>total(x.units,'cost_usd')||0))),num(allCost&&c!=null?100*c/allCost:null,pct(allCost&&c!=null?100*c/allCost:null)),num(total(g.units,'tokens'),compact(total(g.units,'tokens')))];
       })});
@@ -377,7 +394,7 @@ var MotionMini=(()=>{var M=Object.defineProperty;var oe=Object.getOwnPropertyDes
       answer=leads.length?plural(leads.length,'way','ways')+' to save in this period.':insights?.warming?'Still looking for savings.':'No savings found for this period.';
       content=h('ol',{className:'hm-lead-list'},...leads.map((p,i)=>{
         const f=p.filter||{}, project=f.project||address.project, count=units.filter(u=>(!project||u.project===project)&&modelMatches(u.model,f.model)&&(!f.level||u.level===f.level)&&(!f.kind||u.kind===f.kind)&&u.started_at>=range[0]&&u.started_at<range[1]&&(!address.day||dayKey(u.started_at)===address.day)).length;
-        return h('li',{key:p.id+i},h('div',{className:'hm-lead-icon'},h(Icon,{name:p.id})),h('div',{className:'hm-lead-content'},h('strong',null,p.text),' ',f.level&&h(Level,{level:f.level}),p.action&&h('p',null,p.action),h('button',{type:'button',onClick:()=>taskFilter({...f,project})},pending('summary')||!count?'See the tasks':count===1?'See the task':'See the '+number(count,0)+' tasks')),p.gain_usd!=null&&h('div',{className:'hm-lead-gain'},h('strong',null,money(p.gain_usd)),h('span',null,'Estimated saving: '+money(p.gain_usd)+' at API rates')));
+        return h('li',{key:p.id+i},h('div',{className:'hm-lead-icon'},h(Icon,{name:p.id})),h('div',{className:'hm-lead-content'},h('strong',null,f.level&&h(Level,{level:f.level}),' ',p.text),p.action&&h('p',null,p.action),h('button',{type:'button',onClick:()=>taskFilter({...f,project})},pending('summary')||!count?'See the tasks':count===1?'See the task':'See the '+number(count,0)+' tasks')),p.gain_usd!=null&&h('div',{className:'hm-lead-gain'},h('strong',null,money(p.gain_usd)),h('span',null,'Estimated saving: '+money(p.gain_usd)+' at API rates')));
       }));
     } else if (address.tab==='costs') {
       answer=now.tokens==null?'No usage in this selection.':'API-equivalent cost: '+money(now.cost)+' for '+compact(now.tokens)+' tokens in this selection.';
@@ -391,17 +408,21 @@ var MotionMini=(()=>{var M=Object.defineProperty;var oe=Object.getOwnPropertyDes
       let detail;
       if(view==='models') {const maxCost=Math.max(0,...models.map(m=>m.cost||0));detail=h(Table,{head:[col('Model','model'),col('Billing','billing'),costCol(),col('Cost per million','cpm','num'),col('Trend','trend','text',{sortable:false}),col('Cache reuse','reuse','num'),col('Cache writes, % of cost','writes','num'),col('Sessions','sessions','num'),col('Calls','calls','num'),col('Tokens','tokens','num'),col('Cached tokens','cached','num')],rows:models.map(m=>{const known=(summary?.models||[]).filter(x=>x.model===m.name),billing=[...new Set(known.map(x=>billings[x.billing]).filter(Boolean))].join(', ')||(pending('summary')?'Calculating…':null),calls=address.project||address.model||address.day||address.range||!known.length?null:known.reduce((n,x)=>n+(x.calls||0),0),i=series.indexOf(m.name),chip=i>=0?i:series.findIndex(x=>x.startsWith('Other ('));return [val(h('span',{className:'hm-model-name'},h('i',{className:'hm-series hm-chip hm-chip-'+Math.max(0,chip),'aria-hidden':true}),m.name),m.name),val(billing||'not measured',billing),costBar(m.cost,maxCost),num(m.cost_per_million,money(m.cost_per_million)),h('svg',{viewBox:'0 0 100 24',width:80,height:24,role:'img','aria-label':'Cost per million over time'},h('polyline',{fill:'none',stroke:'currentColor',strokeWidth:2,points:(()=>{const v=m.daily.map(([,t,c])=>t&&c!=null?c/t*1e6:null),max=Math.max(1,...v.filter(x=>x!=null));return v.map((x,i)=>x==null?null:(100*i/Math.max(1,v.length-1))+','+(24-x/max*22)).filter(Boolean).join(' ');})()})),num(m.cache_reuse,pct(m.cache_reuse==null?null:m.cache_reuse*100)),num(m.cache_write_share,pct(m.cache_write_share==null?null:m.cache_write_share*100)),num(m.sessions,number(m.sessions,0)),num(calls,pending('summary')?'Calculating…':number(calls,0)),num(m.tokens,compact(m.tokens)),num(m.read,compact(m.read))];})});}
       else if(view==='projects') {const maxCost=Math.max(0,...analysis.projects.map(p=>p.cost||0));detail=h(Table,{head:[col('Project','project'),costCol(),col('Share','share','num'),col('Tokens','tokens','num'),col('Sessions','sessions','num')],rows:analysis.projects.map(p=>[val(h('button',{type:'button',onClick:()=>navigate({project:p.name})},p.name),p.name),costBar(p.cost,maxCost),num(p.share,pct(p.share==null?null:p.share*100)),num(p.tokens,compact(p.tokens)),num(p.sessions,number(p.sessions,0))])});}
-      else if(view==='calendar') detail=h('div',{className:'hm-calendar-grid'},...analysis.calendar.filter(d=>d.at>=range[0]&&d.at<range[1]).map(d=>{const label=date(d.at,{month:'short',day:'numeric'}), text=label+': '+money(d.cost)+' · '+compact(d.tokens)+' tokens';return h('button',{type:'button',key:d.key,className:'hm-day',title:text,'aria-pressed':address.day===d.key,'aria-label':text,onClick:()=>navigate({day:address.day===d.key?null:d.key}),style:{'--hm-intensity':d.cost!=null&&now.cost?Math.max(.15,Math.min(1,d.cost/now.cost*5)):.05}},h('span',null,label),h('small',null,money(d.cost)));}));
+      else if(view==='calendar') detail=h(Calendar,{days:analysis.calendar,metric:address.metric,selected:address.day,period,navigate});
       else {const peak=Math.max(1,...analysis.hours.map(x=>x.cost||0));detail=h('div',{className:'hm-hours'},...analysis.hours.map(x=>h('div',{key:x.hour,tabIndex:0,title:String(x.hour).padStart(2,'0')+':00 · '+money(x.cost)+' · '+compact(x.tokens)+' tokens'},h('span',{style:{height:(100*(x.cost||0)/peak)+'%'}}),h('small',null,x.hour%3===0?x.hour+' h':''))));}
       content=!insights?.facts ? h('p',{role:errors.insights?'alert':'status'},errors.insights?'Cost data unavailable: '+errors.insights:'Loading cost data…') : h('div',null,costFigures,h('div',{className:'hm-subviews',role:'group','aria-label':'Metric'},...metrics.map(([id,label])=>h('button',{type:'button',key:id,'aria-pressed':address.metric===id,onClick:()=>navigate({metric:id})},label))),chart,controls,detail);
     } else {
       answer=plural(filtered.length,'task','tasks')+(!filtered.length?'.':cost==null?' · API-equivalent cost not measured.':' · API-equivalent cost: '+money(cost)+' in total, '+money(cost/filtered.filter(u=>u.cost_usd!=null).length)+' on average.');
       const select=(key,label,values)=>h('label',{key},label,h('select',{value:address[key]||'',onChange:e=>navigate({[key]:e.target.value||null})},h('option',{value:''},'All'),...values.filter(Boolean).map(v=>h('option',{key:v,value:v},key==='type'?kinds[v]||v:key==='level'?fmtLevel(v):v))));
       const filters=h('div',{className:'hm-task-filters'},select('type','Type',Object.keys(kinds)),select('level','Level',levelNames),select('model','Model',[...new Set([...scope.map(u=>u.model),address.model].filter(Boolean))].sort()),h('label',null,'Search',h('input',{type:'search',value:address.q,onChange:e=>navigate({q:e.target.value})})),null);
-      if(view==='list') content=h('div',null,filters,filtered.length?h(Table,{head:[col('Task','task'),col('Type','type'),col('Level','level','num'),col('Model','model'),col('Tools','tools','num'),col('Calls','calls','num'),col('Duration','duration','num'),col('Tokens','tokens','num'),col('Started','date','num'),costCol()],sortKey:address.sort,sortDir:address.dir,onSort:(sort,dir)=>navigate({sort,dir}),rows:sorted.map(u=>[val(h('span',null,u.kind==='card'?cardLink(u):shortTitle(u),sessionButton(u)),u.title),val(kinds[u.kind]||'not measured',kinds[u.kind]),val(h(Level,{level:u.level}),levelNames.includes(u.level)?levelNames.indexOf(u.level):null),val(u.model||'not measured',u.model),num(u.tool_calls,number(u.tool_calls,0)),num(u.api_calls,number(u.api_calls,0)),num(u.active_s,sec(u.active_s)),num(u.tokens,compact(u.tokens)),num(u.started_at,date(u.started_at)),costBar(u.cost_usd,Math.max(0,...sorted.map(x=>x.cost_usd||0)))])}):h('p',null,'No task matches these filters.'));
+      if(view==='list') content=h('div',null,filters,filtered.length?h(Table,{head:[col('Task','task'),col('Type','type'),col('Level','level','num',{left:true}),col('Model','model'),col('Tools','tools','num'),col('Calls','calls','num'),col('Duration','duration','num'),col('Tokens','tokens','num'),col('Started','date','num'),costCol()],sortKey:address.sort,sortDir:address.dir,onSort:(sort,dir)=>navigate({sort,dir}),rows:sorted.map(u=>[val(h('span',null,u.kind==='card'?cardLink(u):shortTitle(u),sessionButton(u)),u.title),val(kinds[u.kind]||'not measured',kinds[u.kind]),val(h(Level,{level:u.level}),levelNames.includes(u.level)?levelNames.indexOf(u.level):null),val(u.model||'not measured',u.model),num(u.tool_calls,number(u.tool_calls,0)),num(u.api_calls,number(u.api_calls,0)),num(u.active_s,sec(u.active_s)),num(u.tokens,compact(u.tokens)),num(u.started_at,date(u.started_at)),costBar(u.cost_usd,Math.max(0,...sorted.map(x=>x.cost_usd||0)))])}):h('p',null,'No task matches these filters.'));
       else if(view==='subagents') content=h(SubagentTasks,{sessions:(insights?.sessions||[]).filter(t=>t.started_at>=range[0]&&t.started_at<range[1]),filter:address});
       else if(view==='profiles') {const profiles=[...new Set(filtered.map(u=>u.profile||'not measured'))],max=Math.max(0,...profiles.map(p=>total(filtered.filter(u=>(u.profile||'not measured')===p),'cost_usd')||0));content=h(Table,{head:[col('Profile','profile'),col('Tasks','tasks','num'),col('Tokens','tokens','num'),costCol(),col('Median duration','duration','num')],rows:profiles.map(p=>{const list=filtered.filter(u=>(u.profile||'not measured')===p),t=total(list,'tokens'),c=total(list,'cost_usd'),d=median(list.map(u=>u.active_s));return [val(p,p==='not measured'?null:p),num(list.length,number(list.length,0)),num(t,compact(t)),costBar(c,max),num(d,sec(d))];})});}
       else content=h(WorkCharts,{units:filtered,range,only:view,onSelect:selectRange});
+    }
+    if(address.day&&(address.tab==='models'||address.tab==='tasks')&&localTime(address.day)<period.start) {
+      const label=date(localTime(address.day,12),{month:'short',day:'numeric'}), age=Math.ceil((Date.parse(dayKey(period.end-1)+'T00:00:00Z')-Date.parse(address.day+'T00:00:00Z'))/86400000)+1, next=[7,30,90].find(n=>n>address.days&&n>=age);
+      answer=''; content=h('div',{className:'hm-outside'},h('p',null,label+' is outside the last '+address.days+' days.'),next?h('button',{type:'button',onClick:()=>navigate({days:next,day:address.day})},'Show the last '+next+' days'):h('p',null,(address.tab==='tasks'?'Tasks':'Models')+' are listed for the last 90 days only.'));
     }
     const needs=({costs:['insights'],models:['summary'],leads:['insights'],tasks:view==='subagents'?['insights','summary']:['summary']})[address.tab];
     const waiting=needs.filter(pending);
