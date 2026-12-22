@@ -335,8 +335,8 @@ const SDK = {React, fetchJSON: url => rest(url.slice('/api/plugins/hermes-metric
         groups.get(key).units.push(u);
       }
       const allCost=total(scope,'cost_usd');
-      content=h(Table,{head:['Model','Level','Tasks','API-equivalent cost','Share of spend','Tokens'],rows:[...groups.values()].map(g=>{
-        const c=total(g.units,'cost_usd');
+      content=h(Table,{head:['Model','Level','Tasks','API-equivalent cost','Share of spend','Tokens'],rows:[...groups.values()].map(g=>({...g,cost:total(g.units,'cost_usd')})).sort((a,b)=>(b.cost??-1)-(a.cost??-1)).map(g=>{
+        const c=g.cost;
         return [h('button',{type:'button',onClick:()=>taskFilter({model:g.model,level:g.level,project:address.project})},g.model||'not measured'),fmtLevel(g.level),number(g.units.length,0),money(c),pct(allCost&&c!=null?100*c/allCost:null),compact(total(g.units,'tokens'))];
       })});
     } else if (address.tab==='leads') {
