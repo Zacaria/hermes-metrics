@@ -172,7 +172,7 @@ a[href$="/usage"]:not([href*="://"])::before{content:"";width:.875rem;height:.87
 .hm-root .hm-header{justify-content:space-between;align-items:flex-start}
 .hm-root .hm-header-controls{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 .hm-root .hm-header-controls>button{color:inherit;background:var(--hm-card);border:1px solid var(--hm-line);border-radius:6px;padding:5px 9px}
-.hm-root .hm-task-title{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hm-root .hm-task-title{display:flex;align-items:center;gap:8px;min-width:0}.hm-root .hm-task-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hm-root .hm-task-title .hm-session{flex:none}
 .hm-root .hm-table .hm-session{display:inline-flex;margin:0;min-height:32px;padding:4px 8px;font-size:12px;white-space:nowrap}
 .hm-root .hm-panel .hm-table .hm-group-heading th{width:auto;padding:12px 4px 6px;text-align:left;color:var(--hm-text);font-size:13px;border-bottom:1px solid var(--hm-line)}
 @media(max-width:900px){.hm-root .hm-panel .hm-table .hm-group-heading{display:block;border:0;margin:0;padding:0}.hm-root .hm-panel .hm-table .hm-group-heading th{display:block;width:100%}}
