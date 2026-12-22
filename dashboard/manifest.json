@@ -3,7 +3,7 @@
   "label": "Usage",
   "description": "Where your tokens go and what they cost: per model, project, day and task.",
   "icon": "BarChart3",
-  "version": "0.10.2",
+  "version": "0.10.3",
   "tab": {"path": "/usage", "position": "after:analytics"},
   "entry": "dist/index.js",
   "css": "dist/style.css",
