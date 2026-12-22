@@ -7,11 +7,11 @@
 **Know where every token goes.**
 Tokens, API-equivalent cost and the work behind them, per model, project and task, inside [Hermes Agent](https://hermes-agent.nousresearch.com/docs).
 
-![version](https://img.shields.io/badge/version-0.7.2-ffe6cb?labelColor=041c1c)
+![version](https://img.shields.io/badge/version-0.8.0-ffe6cb?labelColor=041c1c)
 ![Hermes plugin](https://img.shields.io/badge/Hermes-plugin-ffe6cb?labelColor=041c1c)
 ![licence](https://img.shields.io/badge/licence-MIT-ffe6cb?labelColor=041c1c)
 
-[Install](#install) · [Features](#features) · [How it is calculated](docs/measures.md) · [API](docs/api.md) · [Pilotage](https://github.com/Zacaria/hermes-pilotage)
+[Install](#install) · [Features](#features) · [How it is calculated](docs/measures.md) · [API](docs/api.md) · [Router settings](docs/router-settings.md) · [Pilotage](https://github.com/Zacaria/hermes-pilotage)
 
 </div>
 
@@ -83,3 +83,4 @@ done
 6. Costs are API-rate estimates, shown as such; subscriptions are "included". Claude counters (estimated cost inconsistent with tokens) are checked before being displayed.
 7. Interface: the Hermes app UI (theme variables, no own colour or font), like Pilotage.
 8. Public repository `Zacaria/hermes-metrics` (Zacaria, 2026-12-20).
+9. "Every 2 days, the system proposes a router setting; Zacaria answers yes or no; the effect is measured" (Zacaria, 2026-12-21). Nothing changes without his yes. Savings reprice the same tokens, and a setting only uses what the router knows before the run: [how it works](docs/router-settings.md). *Agent's choice: 20 judged runs minimum, adjustable in the plugin settings.*

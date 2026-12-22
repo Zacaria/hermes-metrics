@@ -164,6 +164,8 @@ Définitions :
 - **Santé** : `undecided` compte les runs où aucun décideur n'a répondu : `fallback` (repli Sonnet) ou `kept` (modèle du profil gardé). `cause` vaut `confiance` (réponse sous le seuil), `transport`, `delai`, `reponse` (réponse invalide) ou `autre`.
 - **Avant/après** : `after` = runs routés de la période, `before` = runs des mêmes profils pendant la même durée juste avant `since`, à niveau égal (règle des six points). `cost_usd` est le coût moyen des runs chiffrés. Il n'y a pas de groupe témoin.
 
+`settings` contient le fichier `router-settings.json` (date `generated_at`, `last` et tableau `settings`), ou `null` s'il est absent ou illisible. Il est lu à chaque requête, même pendant le réchauffement, et ne dépend pas du filtre `project`.
+
 Une mesure absente vaut `null`, jamais 0. Cache de 180 secondes, `warming` comme pour `insights`.
 - `models[].failed` inclut les échecs modèle et environnement, avec `cause`, `summary` français court et `detail` brut. Pour un blocage, `summary` reprend le motif (200 caractères maximum).
 - `matrix` regroupe tous les runs Kanban de la période, routés ou non, par `level` et famille `model` : `versions`, `runs`, `ok`, `judged`, `environment`, `cost_usd` (moyenne des runs chiffrés ou null), `cost_total_usd`, `runs_priced`.

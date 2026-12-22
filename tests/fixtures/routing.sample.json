@@ -1,4 +1,9 @@
 {
+  "settings": {
+    "generated_at": 1766190000,
+    "last": {"result": "proposition", "text": "Un réglage est proposé.", "task_id": "t_reglage"},
+    "settings": [{"key": "builder,worktree,opus,0.6,sonnet", "label": "Opus → Sonnet : cartes builder liées à un dépôt, confiance sous 60 %", "status": "actif", "task_id": "t_reglage", "board": "fiction-boreale", "applied_at": 1766100000, "before": {"runs": 22, "first_pass": {"ok": 20, "judged": 22}, "rescued": 1}, "after": {"runs": 10, "first_pass": {"ok": 9, "judged": 10}, "rescued": 0}, "saving_usd": null, "runs_priced": 0}]
+  },
   "generated_at": 1766190000,
   "warming": false,
   "errors": [],

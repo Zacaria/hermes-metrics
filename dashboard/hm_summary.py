@@ -51,11 +51,15 @@ def cache(root):
     return c
 
 
+def read_config(root):
+    import yaml
+    return yaml.safe_load((root / 'config.yaml').read_text()) or {}
+
+
 def thresholds(root):
     defaults = {'tools_medium': 15, 'tools_high': 60, 'minutes_medium': 5, 'minutes_high': 20, 'calls_medium': 20, 'calls_high': 80}
     try:
-        import yaml
-        cfg = yaml.safe_load((root / 'config.yaml').read_text()) or {}
+        cfg = read_config(root)
         values = cfg.get('plugins', {}).get('entries', {}).get('hermes-metrics', {}).get('settings', {})
         for k in defaults:
             if isinstance(values.get(k), int) and not isinstance(values[k], bool) and values[k] >= 0:

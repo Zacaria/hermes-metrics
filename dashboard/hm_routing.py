@@ -93,7 +93,7 @@ def calculate_base(days, root=None):
             for attempt in range(3):
                 try:
                     with summary.ro(path) as db:
-                        runs = [dict(x) for x in db.execute('SELECT r.*, t.title, t.workspace_path FROM task_runs r JOIN tasks t ON t.id=r.task_id ORDER BY r.id')]
+                        runs = [dict(x) for x in db.execute('SELECT r.*, t.title, t.workspace_path, t.workspace_kind FROM task_runs r JOIN tasks t ON t.id=r.task_id ORDER BY r.id')]
                         events = [dict(x) for x in db.execute("SELECT id,run_id,kind,payload,created_at FROM task_events WHERE kind IN ('model_routed','blocked','block_loop_detected') ORDER BY id")]
                     break
                 except sqlite3.OperationalError:
@@ -164,6 +164,7 @@ def calculate_base(days, root=None):
             reason = str(ev.get('reason') or '') if ev else ''
             conf = re.search(r'\bp=([0-9]+(?:\.[0-9]+)?)', reason)
             item = dict(run=r, board=board, event=ev, model=family(model), version=summary.model_name(model) if model else None, profile_model=family(pm), issue=status, project=project, level=level, actual=actual, priced=priced, profile_cost=pcost if priced else None, saving=pcost-actual if priced else None, confidence=float(conf.group(1)) if conf else None, causes=error_causes(ev) if ev else set(), detail=(str(b.get('reason') or r.get('error') or '').strip() or None), first=None, rescued_by=None, rescued_ok=None)
+            item['usage'] = rows
             cards[r['task_id']].append(item)
             all_rows.append(item)
         for card in cards.values():
@@ -313,6 +314,13 @@ def get_cached(days, project=None):
                 finally:
                     with LOCK: WORKING.discard(key)
             threading.Thread(target=work, daemon=True, name='metrics-routing').start()
+    try:
+        settings = json.loads((summary.cache_path(root).parent / 'router-settings.json').read_text())
+    except (OSError, ValueError):
+        settings = None
     if record:
-        result = summarise(record[1], project); result['warming'] = stale; return result
-    return empty(days)
+        result = summarise(record[1], project); result['warming'] = stale
+    else:
+        result = empty(days)
+    result['settings'] = settings
+    return result
