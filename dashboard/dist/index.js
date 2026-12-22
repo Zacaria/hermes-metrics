@@ -117,6 +117,7 @@ var MotionMini=(()=>{var M=Object.defineProperty;var oe=Object.getOwnPropertyDes
   const arrows=(active,dir)=>h('svg',{'aria-hidden':true,width:10,height:14,viewBox:'0 0 12 16',fill:'none',stroke:'currentColor'},h('path',{d:'M2 6l4-4 4 4',opacity:active&&dir==='asc'?1:.35,strokeWidth:active&&dir==='asc'?2.4:1.4}),h('path',{d:'M2 10l4 4 4-4',opacity:active&&dir==='desc'?1:.35,strokeWidth:active&&dir==='desc'?2.4:1.4}));
   function Table({head,rows,rowTips=[],sortKey,sortDir,onSort}) {
     const [expanded,setExpanded]=useState(false),[local,setLocal]=useState(null);
+    if(!rows.length)return h(Empty,null,'No results for this selection.');
     const cols=head.map(x=>typeof x==='string'?{label:x,key:x,type:'text'}:x);
     const defaultCol=Math.max(0,cols.findIndex(x=>x.key==='cost'||x.label==='Cost'||x.label==='API-equivalent cost'||x.label==='Total'));
     const chosen=onSort?{col:Math.max(0,cols.findIndex(x=>x.key===sortKey)),dir:sortDir||'desc'}:(local||{col:defaultCol,dir:'desc'});

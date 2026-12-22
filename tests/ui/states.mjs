@@ -28,5 +28,6 @@ await run([
       server.edit=null;await page.goto('http://hm.test/?tab=tasks&days=7&q=unmatched-phrase');await page.locator('.hm-empty').waitFor();assert.match(await page.locator('.hm-empty').innerText(),/No task matches these filters/);assert.equal(await page.locator('#hm-panel table').count(),0);await page.getByRole('button',{name:'Clear filters'}).click();await page.locator('#hm-panel tbody tr').first().waitFor();
     }finally{await page.close();}
   }],
+  ['empty sub-agent details never show bare headers',async()=>{const {page}=await makePage({server:{edit:(name,d)=>{if(name==='insights')d.sessions=[];}}});try{await open(page,'/?tab=tasks&view=subagents&days=7');await page.locator('#hm-subagent-tasks').waitFor();await page.getByText('See exact values').click();assert.equal(await page.locator('#hm-subagent-tasks table').count(),0);assert.match(await page.locator('#hm-subagent-tasks').innerText(),/No results for this selection/);}finally{await page.close();}}],
   ['error has icon and retry',async()=>{const {page}=await makePage({server:{status:{insights:500}}});try{await open(page);const alert=page.getByRole('alert').filter({hasText:'Could not load the cost data:'});await alert.waitFor();assert.equal(await alert.locator('svg').count(),1);await alert.getByRole('button',{name:'Retry'}).waitFor();}finally{await page.close();}}],
 ]);
