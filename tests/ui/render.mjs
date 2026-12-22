@@ -19,6 +19,7 @@ export async function makePage({width=1280, desktop=false, server={}, thrown=nul
     if(path.startsWith('/api/plugins/hermes-metrics/')) {
       const name=path.split('/').pop();
       requests.push(name);
+      if(server.delay) await new Promise(resolve=>setTimeout(resolve,server.delay));
       const status=['summary','insights'].includes(name) ? server.status?.[name] : 404;
       if(status) return route.fulfill({status,json:{detail:status===404?'Not Found':'upstream answered 404'}});
       const data=fixture(server.cold && !server.ready ? 'cold-'+name : name);

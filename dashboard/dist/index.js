@@ -90,7 +90,27 @@ var MotionMini=(()=>{var M=Object.defineProperty;var oe=Object.getOwnPropertyDes
   const meter=(v,max)=>h('span',{className:'hm-meter','aria-hidden':true},h('i',{style:{width:(max&&v!=null?100*v/max:0)+'%'}}));
   const costBar=(v,max)=>val(h('span',{className:'hm-costcell'},money(v),v!=null&&meter(v,max)),v);
   const animate=(node,frames,opts)=>node&&typeof node.animate==='function'?MotionMini.animate(node,frames,opts):null;
-  const enter=nodes=>[...nodes].map((n,i)=>animate(n,{opacity:[0,1],transform:['translateY(8px)','translateY(0px)']},{duration:.4,delay:i*.05,ease:'easeOut'}));
+  const enter=nodes=>[...nodes].map((n,i)=>{const a=animate(n,{opacity:[0,1],transform:['translateY(8px)','translateY(0px)']},{duration:.35,delay:Math.min(i*.035,.28),ease:'easeOut'});a?.finished.then(()=>{n.style.removeProperty('opacity');n.style.removeProperty('transform');});return a;});
+  icons.refresh='M20 7a8 8 0 0 0-14-2L3 8m0-5v5h5M4 17a8 8 0 0 0 14 2l3-3m0 5v-5h-5';
+  icons.alert='M12 3 2 21h20L12 3zm0 6v5m0 3v1';
+  icons.empty='M4 5h16v14H4zM8 12h8';
+  function Dither() {
+    const ref=useRef(null);
+    useEffect(()=>{const canvas=ref.current,ctx=canvas.getContext('2d'),bayer=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];let frame=0,last=0,start=performance.now();
+      const draw=t=>{if(document.hidden){frame=0;return;}if(t-last>=70){last=t;const w=canvas.clientWidth,hgt=canvas.clientHeight,dpr=window.devicePixelRatio||1;if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(hgt*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(hgt*dpr);}ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,hgt);ctx.fillStyle=getComputedStyle(canvas).color;const time=(t-start)/1000,cell=4;for(let x=0;x<w;x+=cell){const col=Math.floor(x/28),height=hgt*(.17+.46*(.5+.5*Math.sin(col*2.1+time*.35)))*Math.min(1,.35+time*.13);for(let y=0;y<hgt;y+=cell){const depth=(hgt-y)/Math.max(1,height),density=Math.max(0,Math.min(1,(1-depth)*1.6));if(density>bayer[((y/cell)%4)*4+(x/cell)%4]/16)ctx.fillRect(x,y,3,3);}}}frame=requestAnimationFrame(draw);};
+      const visibility=()=>{if(document.hidden){cancelAnimationFrame(frame);frame=0;}else if(!frame){last=0;frame=requestAnimationFrame(draw);}};document.addEventListener('visibilitychange',visibility);frame=requestAnimationFrame(draw);return()=>{cancelAnimationFrame(frame);document.removeEventListener('visibilitychange',visibility);};},[]);
+    return h('canvas',{ref,className:'hm-dither','aria-hidden':true});
+  }
+  function Loading({tab,days,failure}) {
+    const ref=useRef(null),[elapsed,setElapsed]=useState(0);
+    useEffect(()=>{const start=Date.now(),timer=setInterval(()=>setElapsed(Math.floor((Date.now()-start)/1000)),1000);return()=>clearInterval(timer);},[]);
+    useEffect(()=>{const runs=[...ref.current.querySelectorAll('.hm-glint')].map((n,i)=>animate(n,{transform:['translateX(-110%)','translateX(260%)']},{duration:2.4,delay:(i%6)*.12,repeat:Infinity,ease:'linear'}));return()=>runs.forEach(r=>r?.cancel());},[tab]);
+    const bar=(width,height)=>h('i',{className:'hm-sk',style:{width,height}},h('b',{className:'hm-glint'}));
+    return h('div',{ref,className:'hm-loading'},h('p',{role:'status',className:'hm-pending'},failure?'No figures for this period yet.':'Calculating the last '+(days===1?'24 hours':days+' days')+'.'+(days>=30?' This can take a minute.':'')+' Figures appear as soon as it is done.',elapsed>=2&&h('span',{'aria-hidden':true},' '+elapsed+' s')),h('div',{'aria-hidden':true},tab==='costs'&&h('div',null,h('div',{className:'hm-figures'},...Array.from({length:4},(_,i)=>h('div',{className:'hm-figure',key:i},bar('55%',12),bar('45%',24),bar('70%',10)))),h(Dither)),...Array.from({length:tab==='leads'?3:5},(_,i)=>h('div',{className:tab==='leads'?'hm-skeleton-card':'hm-skeleton-row',key:i},bar('45%',12),bar('75%',12),bar('25%',12)))));
+  }
+  function BusyBar(){const ref=useRef(null);useEffect(()=>{const a=animate(ref.current,{transform:['translateX(-110%)','translateX(350%)']},{duration:1.8,repeat:Infinity,ease:'linear'});return()=>a?.cancel();},[]);return h('div',{className:'hm-busy','aria-hidden':true},h('i',{ref}));}
+  function Alert({children,retry}){return h('div',{role:'alert',className:'hm-alert'},h(Icon,{name:'alert'}),h('span',null,children),retry&&h('button',{type:'button',onClick:retry},'Retry'));}
+  function Empty({children,action,onClick}){return h('div',{className:'hm-empty'},h(Icon,{name:'empty'}),h('p',null,children),action&&h('button',{type:'button',onClick},action));}
   function sortRows(rows,sort) {
     return rows.map((r,i)=>({r,i})).sort((a,b)=>{const x=cell(a.r[sort.col]).s,y=cell(b.r[sort.col]).s;if(x==null||y==null)return x==null?(y==null?a.i-b.i:1):-1;const c=typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y),'en',{sensitivity:'base',numeric:true});return c?(sort.dir==='asc'?c:-c):a.i-b.i;});
   }
@@ -248,6 +268,7 @@ var MotionMini=(()=>{var M=Object.defineProperty;var oe=Object.getOwnPropertyDes
     const title=t=>h('span',null,t.title||'not measured',sessionButton(t));
     return h('div',null,h('section',{id:'hm-subagent-tasks',className:'hm-box hm-section'},h('h3',null,'Cost with sub-agents'),h('p',{className:'hm-muted'},plural(tasks.length,'session','sessions')+' with sub-agents, ranked by total cost (own cost + sub-agents).'),h('p',{className:'hm-muted'},'■ Own cost　▧ Sub-agents'),tasks.length?visible.map((t,i)=>h('div',{className:'hm-task-bar',key:t.session_id||i},h('div',null,title(t),h('small',null,(t.profile||'not measured')+' · '+(t.model||'not measured')+' · '+plural(t.subagents,'sub-agent','sub-agents'))),h('div',{className:'hm-task-track','aria-hidden':true},h('span',{style:{width:(max&&t.own_cost_usd!=null?100*t.own_cost_usd/max:0)+'%'}}),h('span',{className:'hm-task-sub',style:{width:(max&&t.subagents_cost_usd!=null?100*t.subagents_cost_usd/max:0)+'%'}})),h('strong',null,money(t.total_cost_usd)))):h('p',{className:'hm-muted'},'No session with sub-agents matches these filters.'),!showAll&&tasks.length>20&&h('button',{type:'button',className:'hm-expand',onClick:()=>setShowAll(true)},'Show '+plural(tasks.length-20,'more session','more sessions')),h('details',null,h('summary',null,'See exact values'),h(Table,{head:[col('Session','session'),col('Profile','profile'),col('Model','model'),col('Own cost','own','num'),col('Sub-agents (number)','subagents','num'),col('Total','cost','num',{tip:'What these tokens would cost at API rates'})],rows:tasks.map(t=>[val(title(t),t.title),val(t.profile||'not measured',t.profile),val(t.model||'not measured',t.model),costBar(t.own_cost_usd,max),num(t.subagents_cost_usd,money(t.subagents_cost_usd)+' ('+number(t.subagents,0)+')'),costBar(t.total_cost_usd,max)])}))));
   }
+  function RackSkeleton(){const ref=useRef(null);useEffect(()=>{const runs=[...ref.current.querySelectorAll('.hm-glint')].map((n,i)=>animate(n,{transform:['translateX(-110%)','translateX(260%)']},{duration:2.4,delay:i*.12,repeat:Infinity,ease:'linear'}));return()=>runs.forEach(a=>a?.cancel());},[]);return h('div',{ref,className:'hm-rack-skeleton','aria-hidden':true},...[80,55,72,48].map((w,i)=>h('i',{key:i,className:'hm-sk',style:{width:w+'%',height:12}},h('b',{className:'hm-glint'}))));}
   function Rack({data,pending,selected,navigate,mobile}) {
     const [query,setQuery]=useState(''),[expanded,setExpanded]=useState(false), input=useRef(null);
     const focusSearch=()=>{if (!input.current || (window.innerWidth<=900)!==!!mobile) return; if (mobile) input.current.closest('.hm-mobile-project').open=true; input.current.focus();input.current.select();};
@@ -259,7 +280,7 @@ var MotionMini=(()=>{var M=Object.defineProperty;var oe=Object.getOwnPropertyDes
     const strip=p=>{const i=used++;return h('button',{key:p.name,type:'button',className:'hm-strip'+(i>=limit?' hm-mobile-hidden':''),'aria-current':selected===p.name?'page':undefined,onClick:()=>navigate({project:p.name})},h('strong',null,p.name),h('b',null,money(p.cost_usd)),counts(p.levels));};
     const counts=l=>h('span',{className:'hm-level-counts','aria-label':levelNames.map(level=>number(l?.[level],0)+' '+level).join(', ')},...levelNames.map(level=>h('span',{key:level,className:l?.[level]===0?'hm-zero':undefined,'aria-hidden':true},h(Level,{level}),h('b',null,l?.[level]==null?'–':number(l[level],0)))));
     const mac=typeof navigator!=='undefined'&&/Mac/i.test((navigator.platform||'')+' '+(navigator.userAgent||''));
-    return h('nav',{className:'hm-rack','aria-label':'Projects'},h('button',{type:'button',className:'hm-strip hm-rack-home','aria-current':!selected?'page':undefined,onClick:()=>navigate({project:null})},h('strong',null,'Overview'),h('b',null,pending?'Calculating…':money(data?.overview?.cost_usd)),!pending&&data?.levels_total?counts(data.levels_total):null),h('div',{className:'hm-rack-search'},h('input',{ref:input,type:'search',placeholder:'Project…','aria-label':'Search a project',value:query,onChange:e=>setQuery(e.target.value),onKeyDown:e=>{if(e.key==='Enter'&&matches.length){e.preventDefault();navigate({project:groups.flat()[0].name});}if(e.key==='Escape'){e.preventDefault();if(query)setQuery('');else input.current?.blur();}}}),h('kbd',null,mac?'⌥⌘K':'Ctrl+Alt+K')),pending?h('p',{role:'status'},'Calculating…'):null,!pending&&Array.isArray(data?.projects)&&!matches.length?h('p',null,query?'No project matches.':'No project yet.'):null,h(LevelLegend),h('div',{className:'hm-rack-groups'},...groups[0].map(strip),...groups.slice(1).map((g,i)=>g.length?h('details',{key:i,open:query?true:undefined},h('summary',null,(i?'No activity in this period':'Other folders')+' ('+g.length+')'),...g.map(strip)):null)),!expanded&&matches.length>5&&!query?h('button',{type:'button',className:'hm-rack-more',onClick:()=>setExpanded(true)},'Show all '+number(matches.length,0)+' projects'):null);
+    return h('nav',{className:'hm-rack','aria-label':'Projects'},h('button',{type:'button',className:'hm-strip hm-rack-home','aria-current':!selected?'page':undefined,onClick:()=>navigate({project:null})},h('strong',null,'Overview'),h('b',null,pending?'Calculating…':money(data?.overview?.cost_usd)),!pending&&data?.levels_total?counts(data.levels_total):null),h('div',{className:'hm-rack-search'},h('input',{ref:input,type:'search',placeholder:'Project…','aria-label':'Search a project',value:query,onChange:e=>setQuery(e.target.value),onKeyDown:e=>{if(e.key==='Enter'&&matches.length){e.preventDefault();navigate({project:groups.flat()[0].name});}if(e.key==='Escape'){e.preventDefault();if(query)setQuery('');else input.current?.blur();}}}),h('kbd',null,mac?'⌥⌘K':'Ctrl+Alt+K')),pending?h('div',null,h('p',{role:'status'},'Calculating…'),h(RackSkeleton)):null,!pending&&Array.isArray(data?.projects)&&!matches.length?h('p',null,query?'No project matches.':'No project yet.'):null,h(LevelLegend),h('div',{className:'hm-rack-groups'},...groups[0].map(strip),...groups.slice(1).map((g,i)=>g.length?h('details',{key:i,open:query?true:undefined},h('summary',null,(i?'No activity in this period':'Other folders')+' ('+g.length+')'),...g.map(strip)):null)),!expanded&&matches.length>5&&!query?h('button',{type:'button',className:'hm-rack-more',onClick:()=>setExpanded(true)},'Show all '+number(matches.length,0)+' projects'):null);
   }
   function Page() {
     const [address,setAddress] = useState(readAddress);
@@ -295,7 +316,7 @@ var MotionMini=(()=>{var M=Object.defineProperty;var oe=Object.getOwnPropertyDes
       return () => { window.removeEventListener('popstate',update); window.removeEventListener('hashchange',update); };
     },[]);
     useEffect(() => {
-      let live = true;
+      let live = true, remaining = 2;
       const timers = [];
       setBusy(true);
       setErrors({});
@@ -315,7 +336,7 @@ var MotionMini=(()=>{var M=Object.defineProperty;var oe=Object.getOwnPropertyDes
           if (isMissing(e)) return stop();
           setter(null);
           setErrors(old => ({...old,[name]:message}));
-        } finally { if (live && name === 'summary') setBusy(false); }
+        } finally { if (live && remaining>0 && --remaining===0) setBusy(false); }
       };
       load('summary',setSummary); load('insights',setInsights);
       return () => { live = false; timers.forEach(clearTimeout); };
@@ -426,11 +447,24 @@ var MotionMini=(()=>{var M=Object.defineProperty;var oe=Object.getOwnPropertyDes
     }
     const needs=({costs:['insights'],models:['summary'],leads:['insights'],tasks:view==='subagents'?['insights','summary']:['summary']})[address.tab];
     const waiting=needs.filter(pending);
+    const panelRef=useRef(null), arrived=useRef(null);
+    const viewKey=address.tab+':'+view;
+    useEffect(()=>{if(waiting.length||errors[needs[0]])return;if(arrived.current===viewKey)return;arrived.current=viewKey;const node=panelRef.current;if(!node)return;const runs=enter(node.querySelectorAll('.hm-figure,.hm-table tbody tr,.hm-lead-list li,.hm-task-bar'));const bars=[...node.querySelectorAll('.hm-plot-area svg rect[class*=hm-model-fill],.hm-plot-area svg rect[class*=hm-fill-],.hm-hours span')];bars.forEach((n,i)=>{const a=animate(n,{transform:['scaleY(0)','scaleY(1)']},{duration:.38,delay:Math.min(i*.012,.25),ease:'easeOut'});n.style.transformOrigin='center bottom';a?.finished.then(()=>{n.style.removeProperty('transform');n.style.removeProperty('transform-origin');});runs.push(a);});[...node.querySelectorAll('.hm-cal-column')].forEach((n,i)=>{const a=animate(n,{opacity:[0,1]},{duration:.3,delay:Math.min(i*.008,.3)});a?.finished.then(()=>n.style.removeProperty('opacity'));runs.push(a);});return()=>runs.forEach(a=>a?.cancel());},[viewKey,waiting.length>0,!!errors[needs[0]]]);
+    const nextPeriod=[7,30,90].find(n=>n>address.days),hasFilters=!!(address.project||address.model||address.level||address.type||address.q||address.day||address.range);
+    const emptyPeriod=address.tab==='costs'?insights?.facts&&!hasFilters&&now.tokens==null:address.tab==='models'||address.tab==='tasks'?summary&&summary.overview?.tasks===0:false;
+    if(!waiting.length&&!errors[needs[0]]&&!address.day){
+      if(emptyPeriod){answer='';content=h(Empty,{action:nextPeriod?'Show the last '+nextPeriod+' days':null,onClick:()=>navigate({days:nextPeriod})},'No usage recorded in the last '+(address.days===1?'24 hours':address.days+' days')+'.');}
+      else if(address.tab==='models'&&!scope.length||address.tab==='costs'&&now.tokens==null&&hasFilters||address.tab==='tasks'&&!filtered.length&&hasFilters){answer='';content=h(Empty,{action:'Clear filters',onClick:()=>navigate({project:null,model:null,level:null,type:null,q:'',day:null,range:null})},address.tab==='tasks'?'No task matches these filters.':'No usage matches these filters.');}
+      else if(address.tab==='tasks'&&!filtered.length){answer='';content=h(Empty,null,'No usage recorded in the last '+(address.days===1?'24 hours':address.days+' days')+'.');}
+      else if(address.tab==='leads'&&!leads.length&&!insights?.warming){answer='';content=h(Empty,null,'No savings found for this period.');}
+    }
     if(errors[needs[0]]) {answer='';content=null;}
     else if(waiting.length) {
       answer='';
-      content=h('p',{role:'status',className:'hm-pending'},waiting.some(name=>sources[name]?.failure)?'No figures for this period yet.':('Calculating the last '+(address.days===1?'24 hours':address.days+' days')+'.'+(address.days>=30?' This can take a minute.':'')+' Figures appear as soon as it is done.'));
+      content=h(Loading,{tab:address.tab,days:address.days,failure:waiting.some(name=>sources[name]?.failure)});
     }
+    const stale=needs.some(name=>sources[name]?.period?.days!=null&&sources[name].period.days!==address.days);
+    const refreshing=busy&&!waiting.length;
     const panelControls=address.tab!=='costs'||waiting.length||errors[needs[0]]?controls:null;
     function tabKey(e,index) {
       let next;if(e.key==='ArrowRight')next=(index+1)%tabs.length;else if(e.key==='ArrowLeft')next=(index+tabs.length-1)%tabs.length;else if(e.key==='Home')next=0;else if(e.key==='End')next=tabs.length-1;else return;
@@ -442,12 +476,12 @@ var MotionMini=(()=>{var M=Object.defineProperty;var oe=Object.getOwnPropertyDes
       h('div',{className:'hm-desktop-project'},h(Rack,{data:summary,pending:pending('summary'),selected:address.project,navigate})),
       h('div',{className:'hm-wrap'},h('header',{className:'hm-header'},h('h1',null,'Usage',h('span',{className:'hm-version','data-hm-version':VERSION},'v'+VERSION)),
         h('div',{className:'hm-period','aria-label':'Period'},...[1,7,30,90].map(n=>h('button',{key:n,type:'button','aria-pressed':address.days===n,onClick:()=>navigate({days:n})},n===1?'24 h':n+' d'))),
-        h('button',{type:'button',onClick:()=>setRetry(n=>n+1)},'Refresh'),h('span',{className:'hm-updated'},pending('summary')?'Calculating…':summary?.generated_at?'Updated at '+date(summary.generated_at,{hour:'2-digit',minute:'2-digit'}):'')),
+        h('button',{type:'button',className:'hm-refresh'+(busy?' hm-refreshing':''),onClick:()=>setRetry(n=>n+1)},h(Icon,{name:'refresh'}),'Refresh'),h('span',{className:'hm-updated'},pending('summary')?'Calculating…':summary?.generated_at?'Updated at '+date(summary.generated_at,{hour:'2-digit',minute:'2-digit'}):'')),
         h('nav',{className:'hm-tabs',role:'tablist','aria-label':'Views'},...tabs.map(([id,label],i)=>h('button',{key:id,type:'button',role:'tab',id:'hm-tab-'+id,'aria-label':label+(id==='leads'&&leads.length?' '+leads.length:''),'aria-selected':address.tab===id,'aria-controls':'hm-panel',tabIndex:address.tab===id?0:-1,onKeyDown:e=>tabKey(e,i),onClick:()=>changeTab(id)},h(Icon,{name:id}),label,id==='leads'&&leads.length>0?h('span',{className:'hm-badge'},leads.length):null))),
-        busy&&!pending('summary')&&h('p',{role:'status'},'Loading figures…'),errors.summary&&h('p',{role:'alert'},'Could not load the task data: '+errors.summary+' ',h('button',{type:'button',onClick:()=>setRetry(n=>n+1)},'Retry')),failures.length>0&&h('p',{role:'alert'},failures.join(' · ')),notes.length>0&&h('p',{role:'note',className:'hm-muted'},notes.join(' · ')),
+        errors.summary&&h(Alert,{retry:()=>setRetry(n=>n+1)},'Could not load the task data: '+errors.summary+' '),failures.length>0&&h(Alert,null,failures.join(' · ')),notes.length>0&&h('p',{role:'note',className:'hm-muted'},notes.join(' · ')),
         (address.range||address.day)&&h('div',{className:'hm-zoom'},h('button',{type:'button',onClick:()=>navigate({range:null,day:null})},'Range: '+(address.day?date(localTime(address.day),{month:'short',day:'numeric',year:'numeric'}):date(range[0])+' – '+date(range[1]))+' ×'),address.range&&h('button',{type:'button',disabled:!zoomHistory.length,onClick:()=>moveZoom(true)},'← Back'),address.range&&h('button',{type:'button',disabled:!zoomForward.length,onClick:()=>moveZoom(false)},'Forward →')),
-        h('section',{id:'hm-panel',role:'tabpanel','aria-labelledby':'hm-tab-'+address.tab,className:'hm-panel'},h('h2',null,question[address.tab]),answer&&h('p',{className:'hm-answer'},answer),panelControls,
-          errors.insights&&needs.includes('insights')&&h('p',{role:'alert'},'Could not load the cost data: '+errors.insights),content,
+        h('section',{id:'hm-panel',role:'tabpanel','aria-labelledby':'hm-tab-'+address.tab,className:'hm-panel',ref:panelRef},refreshing&&h(BusyBar),refreshing&&h('span',{role:'status',className:'hm-sr'},'Loading figures...'),h('div',{className:stale?'hm-stale':undefined},h('h2',null,question[address.tab]),answer&&h('p',{className:'hm-answer'},answer),panelControls,
+          errors.insights&&needs.includes('insights')&&h(Alert,{retry:errors.summary?null:()=>setRetry(n=>n+1)},'Could not load the cost data: '+errors.insights),content),
           h('details',{className:'hm-how'},h('summary',null,'How it is calculated'),h('p',null,({costs:'Costs are what the same tokens would cost at API rates; subscriptions are not billed per token. Tokens include input, output, cache reads and cache writes.',models:'Levels come from tool calls, active time and model calls. Costs are API-rate equivalents; subscriptions are not billed per token.',leads:'Savings are estimates at API rates from the usage recorded in this period. Each button opens the matching tasks.',tasks:'A task is a Kanban card, a sub-agent run or one chat request started in the selected period. Levels come from tool calls, active time and model calls.'})[address.tab]))))));
   }
   window.__HERMES_PLUGINS__.register('hermes-metrics',Page);
