@@ -34,7 +34,7 @@ Lead ids: `simple-on-expensive-model`, `cache-writes`, `cache-reuse`, `cost-per-
 
 ## `GET health`
 
-`{"ok": true, "version": "0.9.0"}`
+`{"ok": true, "version": "0.10.0"}`
 
 ## Files
 

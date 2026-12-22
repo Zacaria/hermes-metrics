@@ -7,7 +7,7 @@
 **Know where every token goes, and what it costs.**
 Tokens and API-equivalent cost per model, project, day and task, inside [Hermes Agent](https://hermes-agent.nousresearch.com/docs).
 
-![version](https://img.shields.io/badge/version-0.9.0-ffe6cb?labelColor=041c1c)
+![version](https://img.shields.io/badge/version-0.10.0-ffe6cb?labelColor=041c1c)
 ![Hermes plugin](https://img.shields.io/badge/Hermes-plugin-ffe6cb?labelColor=041c1c)
 ![licence](https://img.shields.io/badge/licence-MIT-ffe6cb?labelColor=041c1c)
 
@@ -25,13 +25,17 @@ Then open the **Usage** tab in the web dashboard or the desktop app, or run `/us
 
 ## Features
 
-One question per view, answered at the top. The project list on the left scopes every view; period, filters and zoom live in the URL, so Back works.
+One question per view, answered at the top. The project list on the left scopes every view and shows its simple, medium and hard tasks as coloured pictograms. Every table sorts by any column, both ways. Period, filters and zoom live in the URL, so Back works.
 
 ### See where the money goes
 
 **Costs** splits spend, tokens and cache by model, project, day and hour. Select a part of the chart to zoom in.
 
 <img src="docs/img/feature-costs.png" alt="Cost per day and per model, with cache reuse and cost per million tokens" width="100%">
+
+The **Calendar** shows a year at a glance, one square per day. Click a day to see what it cost.
+
+<img src="docs/img/feature-calendar.png" alt="A year of daily cost as a grid of weeks and days" width="100%">
 
 ### Know which model does which kind of task
 
