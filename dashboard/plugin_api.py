@@ -2,7 +2,7 @@
 import json
 import sys
 from pathlib import Path
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, HTTPException
 
 # Hermes remounts this file but does not evict the helper modules' plain names.
 # Evict only helpers loaded from this plugin, never similarly named modules elsewhere.
@@ -17,41 +17,25 @@ for _name, _module in list(sys.modules.items()):
             pass
 sys.path.insert(0, str(_dashboard))
 import hm_summary as aggregation
-import hm_activity as activity
 import hm_insights as insights
-import hm_routing as routing
 
 router = APIRouter()
 
 
-@router.get('/summary')
-def get_summary(days: int = 7):
+def period(days):
     if days not in (1, 7, 30, 90):
         raise HTTPException(status_code=422, detail='days must be 1, 7, 30 or 90')
-    return aggregation.get_cached(days)
+    return days
 
 
-@router.get('/activity')
-def get_activity(days: str = '7'):
-    if days not in ('1', '7', '30', '90'):
-        raise HTTPException(status_code=422, detail='days must be 1, 7, 30 or 90')
-    # No Content-Encoding here: Hermes' plugin host decodes the body but keeps that header.
-    body = json.dumps(activity.get_cached(int(days)), ensure_ascii=False, separators=(',', ':')).encode()
-    return Response(body, media_type='application/json')
+@router.get('/summary')
+def get_summary(days: int = 7):
+    return aggregation.get_cached(period(days))
 
 
 @router.get('/insights')
-def get_insights(days: str = '7'):
-    if days not in ('1', '7', '30', '90'):
-        raise HTTPException(status_code=422, detail='days must be 1, 7, 30 or 90')
-    return insights.get_cached(int(days))
-
-
-@router.get('/routing')
-def get_routing(days: str = '7', project: str = None):
-    if days not in ('1', '7', '30', '90'):
-        raise HTTPException(status_code=422, detail='days must be 1, 7, 30 or 90')
-    return routing.get_cached(int(days), project)
+def get_insights(days: int = 7):
+    return insights.get_cached(period(days))
 
 
 @router.get('/health')

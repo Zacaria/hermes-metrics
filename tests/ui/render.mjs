@@ -4,24 +4,28 @@ import assert from 'node:assert/strict';
 
 const root = new URL('../../', import.meta.url);
 export const fixture = name => JSON.parse(readFileSync(new URL(`tests/fixtures/${name}.sample.json`, root)));
-export const units = (() => { const a=fixture('activity'); return a.units.map(row => Object.fromEntries(a.columns.map((c,i)=>[c,row[i]]))); })();
+export const units = (() => { const s=fixture('summary'); return s.tasks.map(row => Object.fromEntries(s.task_columns.map((c,i)=>[c,row[i]]))); })();
 const files = {'/':'tests/ui/harness.html','/index.js':'dashboard/dist/index.js','/style.css':'dashboard/dist/style.css','/react.js':'/home/hermes/repos/havesomecode/node_modules/react/umd/react.development.js','/react-dom.js':'/home/hermes/repos/havesomecode/node_modules/react-dom/umd/react-dom.development.js'};
 export const browser = await chromium.launch({executablePath:'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
-export async function makePage({width=1280, routing='ok', desktop=false, cold=false}={}) {
-  const page=await browser.newPage({viewport:{width,height:900},locale:'fr-FR'});
+// `server` is read on every request, so a test can change what the API answers while the page runs.
+// `thrown` replaces the error the page receives for a failed request (the shapes of the real fetchers).
+export async function makePage({width=1280, desktop=false, server={}, thrown=null}={}) {
+  const page=await browser.newPage({viewport:{width,height:900},locale:'en-US',timezoneId:'Europe/Paris'});
   page.setDefaultTimeout(5000);
-  const errors=[]; page.on('pageerror', e=>errors.push(String(e)));
+  const errors=[], requests=[]; page.on('pageerror', e=>errors.push(String(e)));
+  if(thrown) await page.addInitScript(value=>{window.hmThrown=value;},thrown);
   await page.route('http://hm.test/**', async route => {
     const path=new URL(route.request().url()).pathname;
     if(path.startsWith('/api/plugins/hermes-metrics/')) {
       const name=path.split('/').pop();
-      if(name==='routing' && routing==='404') return route.fulfill({status:404});
-      if(!['summary','activity','insights','routing'].includes(name)) return route.fulfill({status:404});
-      const state=typeof cold==='object'?cold:{cold};
-      const data=fixture(state.cold && !state.ready ? 'cold-'+name : name);
-      if(state.stale) data.warming=true;
-      if(state.failure) {data.failure=state.failure;data.errors=[...(data.errors||[]),state.failure];}
-      if(name==='routing' && routing==='missing') delete data.matrix;
+      requests.push(name);
+      const status=['summary','insights'].includes(name) ? server.status?.[name] : 404;
+      if(status) return route.fulfill({status,json:{detail:status===404?'Not Found':'upstream answered 404'}});
+      const data=fixture(server.cold && !server.ready ? 'cold-'+name : name);
+      if(server.stale) data.warming=true;
+      if(server.contract) data.contract=server.contract;
+      if(server.failure) {data.failure=server.failure;data.errors=[...(data.errors||[]),server.failure];}
+      server.edit?.(name,data);
       return route.fulfill({json:data});
     }
     let file=files[path]; if(!file) return route.fulfill({status:404});
@@ -31,20 +35,42 @@ export async function makePage({width=1280, routing='ok', desktop=false, cold=fa
         .replace("import * as sdk from '@hermes/plugin-sdk';", "const sdk = {host:{openSession:async id=>{window.openedSession=id;}}, ROUTES_AREA:'routes', SIDEBAR_NAV_AREA:'nav'};")
         .replace("import * as React from 'react';", 'const React = window.React;')
         .replace('export default {', 'const plugin = {') + `
-plugin.register({rest: path => fetch('/api/plugins/hermes-metrics'+path).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json()}),onDispose:()=>{},registerMany:items=>ReactDOM.createRoot(document.getElementById('root')).render(items.find(i=>i.id==='page').render())});`;
+plugin.register({rest: path => fetch('/api/plugins/hermes-metrics'+path).then(async r=>{if(r.ok)return r.json();const thrown=window.hmThrown||{message:r.status+': '+await r.text()};throw Object.assign(Error(thrown.message),thrown);}),onDispose:()=>{},registerMany:items=>ReactDOM.createRoot(document.getElementById('root')).render(items.find(i=>i.id==='page').render())});`;
     }
     return route.fulfill({body,contentType:path.endsWith('.js')?'text/javascript':path.endsWith('.css')?'text/css':'text/html'});
   });
-  return {page,errors};
+  return {page,errors,requests};
 }
 export async function run(tests) {
  let failures=0;
  for(const [name,fn] of tests) { try { await fn(); console.log('PASS '+name); } catch(e) { failures++; console.error('FAIL '+name+': '+e.message); } }
  await browser.close(); if(failures) process.exitCode=1;
 }
-export async function open(page,url='/?periode=7') { const response=page.waitForResponse(r=>r.url().includes('/routing')); await page.goto('http://hm.test'+url); await response; await page.getByRole('heading',{level:2}).waitFor(); }
+export async function open(page,url='/?days=7') { const response=page.waitForResponse(r=>r.url().includes('/insights')); await page.goto('http://hm.test'+url); await response; await page.getByRole('heading',{level:2}).waitFor(); }
 export const params = page => new URL(page.url()).searchParams;
 export {assert};
+
+export const tabs=[['Costs','Where does the money go?',['By model','By project','Calendar','Hours']],['Models','Which model does which kind of task?',[]],['Savings','What should change first?',[]],['Tasks','What did each task cost?',['List','With sub-agents','Timeline','Duration and cost','Started tasks','By profile']]];
+export const tabButton = (page,name) => page.getByRole('tab',{name:new RegExp('^'+name+'( \\d+)?$')});
+/** Visits every tab and sub-view; `check(label, subview)` runs on each one. */
+export async function eachView(page,check) {
+  for(const [tab,,subviews] of tabs){
+    await tabButton(page,tab).click();
+    for(const sub of subviews.length?subviews:[null]){
+      if(sub) await page.locator('#hm-panel').getByRole('button',{name:sub,exact:true}).click();
+      await check(tab+(sub?' / '+sub:''),sub);
+    }
+  }
+}
+export const overflows = page => page.evaluate(()=>document.documentElement.scrollWidth>innerWidth);
+const french=/[àâäçéèêëîïôöùûüœ]|(?<![\w-])(le|la|les|des|une|pour|avec|sans|tous|toutes|voir|jours?|mois|semaine|calcul|projets?|pistes?|recherche|afficher|actualiser|erreur|aucune?|depuis)(?![\w-])/i;
+/** Every string the page holds, hidden ones and tooltips included, that looks French. */
+export const frenchIn = async page => (await page.evaluate(()=>{
+  const found=[], walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement.closest('script,style')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+  for(let n;(n=walker.nextNode());)found.push(n.textContent);
+  for(const n of document.body.querySelectorAll('*'))for(const a of ['title','data-tip','data-label','aria-label','placeholder','alt'])if(n.getAttribute(a))found.push(n.getAttribute(a));
+  return found;
+})).filter(text=>french.test(text));
 // This helper is also run directly by the all-scripts check.
 if (process.argv[1] && new URL(import.meta.url).pathname === process.argv[1]) {
   await browser.close();

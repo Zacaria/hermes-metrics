@@ -1,27 +1,68 @@
-import {makePage,open,run,assert} from './render.mjs';
-const views={Modèles:['Cartes Kanban','Toutes les unités'],Pistes:[],Routage:['Bilan','Par modèle','Évolution','Avant et après','Santé'],Coût:['Par modèle','Par projet','Calendrier','Heures'],Fluidité:['Objectifs','Sessions parallèles','Autorisations'],Tâches:['Liste','Cartes livrées','Avec sous-agents','Chronologie','Durée et coût','Unités lancées','Par profil']};
+import {makePage,open,run,assert,eachView,overflows,frenchIn} from './render.mjs';
+
+const restart='Restart Hermes to finish updating this page.';
+// Longer than the 5 s polling delay.
+const pastNextPoll = page => page.waitForTimeout(5600);
+
 async function cold(width,desktop=false){
- const {page,errors}=await makePage({width,desktop,cold:true});
- try {
-  await open(page,desktop?'/#/consommation?periode=7':'/?periode=7');
-  if(width===390) await page.locator('.hm-mobile-project > summary').click();
-  const rack=page.locator(width===390?'.hm-mobile-project .hm-rack':'.hm-desktop-project .hm-rack');
-  assert.match(await rack.innerText(),/Calcul en cours/);
-  for(const [tab,subviews] of Object.entries(views)){
-   await page.getByRole('tab',{name:tab,exact:true}).click();
-   for(const sub of [null,...subviews]){
-    if(sub) await page.locator('#hm-panel').getByRole('button',{name:sub,exact:true}).click();
-    assert.match(await page.locator('#hm-panel').innerText(),/Calcul en cours/,`${tab} ${sub}`);
-    assert.doesNotMatch(await page.locator('main').innerText(),/Aucun projet ne correspond|Aucune piste disponible|0 simples|0 unités/);
-    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-   }
-  }
-  assert.deepEqual(errors,[]);
- } finally {await page.close();}
+  const {page,errors}=await makePage({width,desktop,server:{cold:true}});
+  try {
+    await open(page,desktop?'/#/usage?days=7':'/?days=7');
+    if(width===390) await page.locator('.hm-mobile-project > summary').click();
+    const rack=page.locator(width===390?'.hm-mobile-project .hm-rack':'.hm-desktop-project .hm-rack');
+    assert.match(await rack.innerText(),/Calculating…/);
+    await eachView(page,async view=>{
+      assert.match(await page.locator('#hm-panel').innerText(),/Calculating the last 7 days\. Figures appear as soon as it is done\./,view);
+      assert.doesNotMatch(await page.locator('main').innerText(),/No project matches|No savings found|No usage|No task matches|\b0 simple|\b0 tasks/,view);
+      assert.equal(await overflows(page),false,view);
+      assert.deepEqual(await frenchIn(page),[],view);
+    });
+    await page.getByRole('button',{name:'30 d',exact:true}).click();
+    await page.locator('#hm-panel').getByText('Calculating the last 30 days. This can take a minute. Figures appear as soon as it is done.').waitFor();
+    assert.deepEqual(errors,[]);
+  } finally {await page.close();}
 }
+
+// What each real fetcher throws on a missing route.
+const missing={
+  'web fetchJSON (ApiError)':{thrown:{name:'ApiError',status:404,message:'No such API endpoint: /api/plugins/hermes-metrics/summary'}},
+  'desktop ctx.rest':{desktop:true,thrown:{message:'404: {"detail":"Not Found"}'}},
+  'desktop ctx.rest, raw IPC rejection':{desktop:true,thrown:{message:"Error invoking remote method 'hermes:api': Error: 404: {\"detail\":\"Not Found\"}"}},
+  'desktop in a browser (BrowserApiError)':{desktop:true,thrown:{name:'BrowserApiError',status:404,message:'404: Not Found'}},
+};
+async function outdated(options,server){
+  const {page,errors,requests}=await makePage({...options,server});
+  try {
+    await page.goto('http://hm.test/'+(options.desktop?'#/usage?days=7':'?days=7'));
+    await page.getByRole('alert').getByText(restart,{exact:true}).waitFor();
+    assert.equal(await page.locator('main').innerText(),restart);
+    await pastNextPoll(page);
+    assert.deepEqual([...requests].sort(),['insights','summary'],'no polling');
+    assert.deepEqual(await frenchIn(page),[]);
+    assert.deepEqual(errors,[]);
+  } finally {await page.close();}
+}
+async function otherError(desktop){
+  const server={status:{summary:500,insights:500}}, {page}=await makePage({desktop,server});
+  try {
+    await page.goto('http://hm.test/'+(desktop?'#/usage?tab=models':'?tab=models'));
+    await page.getByRole('alert').filter({hasText:'Could not load the task data:'}).waitFor();
+    assert.equal(await page.getByText(restart).count(),0);
+    assert.deepEqual(await frenchIn(page),[]);
+    server.status=null;
+    await page.getByRole('button',{name:'Retry'}).click();
+    await page.locator('#hm-panel tbody tr').first().waitFor();
+    assert.equal(await page.getByRole('alert').count(),0);
+  } finally {await page.close();}
+}
+
 await run([
- ['cold 1280',()=>cold(1280)],['cold 390',()=>cold(390)],['cold desktop',()=>cold(1280,true)],
- ['polling reaches ready without click',async()=>{const state={cold:true}, {page}=await makePage({cold:state});try{await open(page);await page.locator('#hm-panel .hm-pending').waitFor();state.ready=true;await page.locator('#hm-panel .hm-pending').waitFor({state:'detached',timeout:12000});assert.match(await page.locator('#hm-panel').innerText(),/modèle|niveau/i);}finally{await page.close();}}],
- ['stale filled stays visible',async()=>{const {page}=await makePage({cold:{stale:true}});try{await open(page);await page.waitForTimeout(300);assert.equal(await page.locator('#hm-panel .hm-pending').count(),0);assert.doesNotMatch(await page.locator('.hm-desktop-project .hm-rack').innerText(),/Calcul en cours/);}finally{await page.close();}}],
- ['failure once and retry polls',async()=>{const msg='Le calcul a échoué (RuntimeError : test). Nouvel essai automatique.',state={cold:true,failure:msg}, {page}=await makePage({cold:state});try{await open(page);await page.getByRole('alert').getByText(msg).waitFor();assert.equal(await page.getByRole('alert').count(),1);assert.match(await page.locator('#hm-panel').innerText(),/Aucun chiffre/);state.failure=null;state.ready=true;await page.locator('#hm-panel .hm-pending').waitFor({state:'detached',timeout:12000});assert.equal(await page.getByRole('alert').count(),0);}finally{await page.close();}}]
+  ['cold 1280',()=>cold(1280)],['cold 390',()=>cold(390)],['cold desktop',()=>cold(1280,true)],
+  ['polling reaches ready without click',async()=>{const server={cold:true}, {page}=await makePage({server});try{await open(page);await page.locator('#hm-panel .hm-pending').waitFor();server.ready=true;await page.locator('#hm-panel .hm-pending').waitFor({state:'detached',timeout:12000});assert.match(await page.locator('#hm-panel').innerText(),/API-equivalent cost: \$/);}finally{await page.close();}}],
+  ['stale filled stays visible',async()=>{const {page}=await makePage({server:{stale:true}});try{await open(page);await page.waitForTimeout(300);assert.equal(await page.locator('#hm-panel .hm-pending').count(),0);assert.doesNotMatch(await page.locator('.hm-desktop-project .hm-rack').innerText(),/Calculating/);}finally{await page.close();}}],
+  ['failure shown once, then polling recovers',async()=>{const message='The calculation failed (RuntimeError: test). It will be retried.',server={cold:true,failure:message}, {page}=await makePage({server});try{await open(page);await page.getByRole('alert').getByText(message).waitFor();assert.equal(await page.getByRole('alert').count(),1);assert.match(await page.locator('#hm-panel').innerText(),/No figures for this period yet\./);server.failure=null;server.ready=true;await page.locator('#hm-panel .hm-pending').waitFor({state:'detached',timeout:12000});assert.equal(await page.getByRole('alert').count(),0);}finally{await page.close();}}],
+  // The summary is still warming, so a poll is pending when the 404 arrives: it must be cancelled.
+  ...Object.entries(missing).map(([name,options])=>['404 from '+name,()=>outdated(options,{cold:true,status:{insights:404}})]),
+  ...[false,true].map(desktop=>['old contract, '+(desktop?'desktop':'web'),()=>outdated({desktop},{contract:'0',stale:true})]),
+  ['a web 500 is not a missing route',()=>otherError(false)],['a desktop 500 mentioning 404 is not a missing route',()=>otherError(true)],
 ]);

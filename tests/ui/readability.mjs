@@ -1,8 +1,41 @@
-import {makePage,open,run,assert} from './render.mjs';
-const tabs=['Modèles','Pistes','Routage','Coût','Fluidité','Tâches'];
+import {readFileSync} from 'node:fs';
+import {makePage,open,run,assert,eachView,overflows,frenchIn} from './render.mjs';
+
 // A selected button must be readable with the dashboard variables, where --foreground is transparent.
 const contrast=()=>{const canvas=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
   const rgba=c=>{canvas.clearRect(0,0,1,1);canvas.fillStyle=c;canvas.fillRect(0,0,1,1);return [...canvas.getImageData(0,0,1,1).data];};
   const light=c=>{const [r,g,b]=c.map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;});return .2126*r+.7152*g+.0722*b;};
   return [...document.querySelectorAll('.hm-period button[aria-pressed=true],.hm-subviews button[aria-pressed=true]')].map(n=>{const s=getComputedStyle(n),bg=rgba(s.backgroundColor),[a,b]=[light(rgba(s.color)),light(bg)].sort((x,y)=>y-x);return {text:n.textContent,opaque:bg[3]===255,ratio:(a+.05)/(b+.05)};});};
-await run([['selected buttons are readable',async()=>{const {page}=await makePage({width:1280});try{await open(page);const found=await page.evaluate(contrast);assert(found.length>=2,'selected buttons');for(const b of found)assert(b.opaque&&b.ratio>=4.5,JSON.stringify(b));}finally{await page.close();}}],...[1280,390,320].map(width=>[width+'px six views dimensions',async()=>{const {page}=await makePage({width});try{await open(page);if(width<=900)assert.equal(await page.locator('.hm-mobile-project').getAttribute('open'),null);for(const tab of tabs){await page.getByRole('tab',{name:new RegExp('^'+tab)}).click();const dimensions=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,width:innerWidth,height:document.documentElement.scrollHeight,heading:document.querySelector('#hm-panel h2').getBoundingClientRect().top}));assert(dimensions.scroll<=width,tab+' horizontal overflow '+JSON.stringify(dimensions));assert(dimensions.height<=(width===1280?1400:4000),tab+' height '+dimensions.height);if(width===1280)assert(dimensions.heading<=130,tab+' heading starts at '+dimensions.heading);}if(width===390){const targets=await page.locator('#hm-panel button:visible, #hm-panel select:visible, #hm-panel input:visible').evaluateAll(nodes=>nodes.map(n=>({text:n.textContent, height:n.getBoundingClientRect().height})));assert(targets.every(t=>t.height>=44),JSON.stringify(targets.filter(t=>t.height<44)));}}finally{await page.close();}}])]);
+
+async function dimensions(width){
+  const {page,errors}=await makePage({width});
+  try {
+    await open(page);
+    if(width<=900) assert.equal(await page.locator('.hm-mobile-project').getAttribute('open'),null);
+    await eachView(page,async (view,sub)=>{
+      assert.equal(await overflows(page),false,view+' horizontal overflow');
+      // Height and heading limits apply to what a tab shows first.
+      if(!sub||sub==='By model'||sub==='List'){
+        const size=await page.evaluate(()=>({height:document.documentElement.scrollHeight,heading:document.querySelector('#hm-panel h2').getBoundingClientRect().top}));
+        assert(size.height<=(width===1280?1400:4000),view+' height '+size.height);
+        if(width===1280) assert(size.heading<=130,view+' heading starts at '+size.heading);
+      }
+      if(width===390){
+        const small=await page.locator('#hm-panel button:visible, #hm-panel select:visible, #hm-panel input:visible').evaluateAll(nodes=>nodes.map(n=>({text:n.textContent,height:n.getBoundingClientRect().height})).filter(t=>t.height<44));
+        assert.deepEqual(small,[],view);
+      }
+    });
+    assert.deepEqual(errors,[]);
+  } finally {await page.close();}
+}
+
+await run([
+  ['selected buttons are readable',async()=>{const {page}=await makePage();try{await open(page);const found=await page.evaluate(contrast);assert(found.length>=2,'selected buttons');for(const b of found)assert(b.opaque&&b.ratio>=4.5,JSON.stringify(b));}finally{await page.close();}}],
+  ...[1280,390,320].map(width=>[width+'px: every view fits',()=>dimensions(width)]),
+  ['no French in any view',async()=>{const {page}=await makePage();try{await open(page);let views=0;await eachView(page,async view=>{assert.deepEqual(await frenchIn(page),[],view);views++;});assert.equal(views,12);
+    // The chart tooltip is only written on hover.
+    await page.getByRole('button',{name:'Duration and cost',exact:true}).click();const box=await page.locator('.hm-dots .hm-svg').boundingBox(),tip=page.locator('.hm-dots .hm-tooltip');
+    for(let y=box.y+4;y<box.y+box.height&&await tip.isHidden();y+=12)for(let x=box.x+4;x<box.x+box.width&&await tip.isHidden();x+=12){await page.mouse.move(x,y);await page.evaluate(()=>new Promise(requestAnimationFrame));}
+    assert.equal(await tip.isVisible(),true,'dot tooltip');assert.deepEqual(await frenchIn(page),[]);}finally{await page.close();}}],
+  ['no French in the sources that reach the screen',async()=>{for(const file of ['dashboard/dist/index.js','dashboard/manifest.json','desktop/plugin.js'])assert.doesNotMatch(readFileSync(new URL('../../'+file,import.meta.url),'utf8'),/[àâçéèêëîïôùûœ’]/i,file);}],
+]);

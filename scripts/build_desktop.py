@@ -12,13 +12,13 @@ const {host, ROUTES_AREA, SIDEBAR_NAV_AREA} = sdk;
 let rest, pluginContext;
 const SDK = {React, fetchJSON: url => rest(url.slice('/api/plugins/hermes-metrics'.length), {})};
 """
-FOOTER = """export default {id:'hermes-metrics',name:'Consommation',register(ctx) {
+FOOTER = """export default {id:'hermes-metrics',name:'Usage',register(ctx) {
   rest=ctx.rest; pluginContext=ctx;
   const style=document.createElement('style'); style.dataset.plugin='hermes-metrics';
   style.textContent=CSS;
   document.head.appendChild(style);
   ctx.onDispose(()=>style.remove());
-  ctx.registerMany([{id:'page',area:ROUTES_AREA,title:'Consommation',data:{path:'/consommation'},render:()=>h(Page)}, {id:'nav',area:SIDEBAR_NAV_AREA,order:41,data:{codicon:'hm-dollar',label:'Consommation',path:'/consommation'}}]);
+  ctx.registerMany([{id:'page',area:ROUTES_AREA,title:'Usage',data:{path:'/usage'},render:()=>h(Page)}, {id:'nav',area:SIDEBAR_NAV_AREA,order:41,data:{codicon:'hm-dollar',label:'Usage',path:'/usage'}}]);
 }};
 """
 

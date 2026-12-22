@@ -1,15 +1,13 @@
-"""Hermes lifecycle integration. Hooks only enqueue metadata, never prompts."""
-import os
-from pathlib import Path
+"""Hermes lifecycle integration. The hook records metadata, never prompts."""
 
 try:
-    from .dashboard.hm_events import EventRecorder
+    from .dashboard.hm_events import EventRecorder, root_path
 except ImportError:
-    from dashboard.hm_events import EventRecorder
+    from dashboard.hm_events import EventRecorder, root_path
 
 
 def register(ctx):
-    root = Path(os.environ.get('HERMES_METRICS_ROOT') or Path.home() / '.hermes')
+    root = root_path()
     recorder = EventRecorder(root)
 
     def api(**kw):
@@ -22,37 +20,16 @@ def register(ctx):
         except Exception:
             pass
 
-    def request(**kw):
-        try:
-            recorder.request(**{k: kw.get(k) for k in ('request_id', 'kind', 'session_id', 'platform')})
-        except Exception:
-            pass
-
-    def resolve(**kw):
-        try:
-            recorder.resolve(**{k: kw.get(k) for k in ('request_id', 'outcome')})
-        except Exception:
-            pass
-
-    def approval(**kw):
-        try:
-            recorder.approval(**{k: kw.get(k) for k in ('session_id', 'pattern_key', 'description', 'choice')})
-        except Exception:
-            pass
-
     def command(_args=''):
         try:
             import yaml
             config = yaml.safe_load((root / 'config.yaml').read_text()) or {}
             url = (config.get('webapp') or {}).get('public_url') or 'http://127.0.0.1:9119'
-            return str(url).rstrip('/') + '/consommation'
+            return str(url).rstrip('/') + '/usage'
         except Exception:
-            return 'http://127.0.0.1:9119/consommation'
+            return 'http://127.0.0.1:9119/usage'
 
     ctx.register_hook('post_api_request', api)
-    ctx.register_hook('on_human_input_request', request)
-    ctx.register_hook('on_human_input_resolved', resolve)
-    ctx.register_hook('post_approval_response', approval)
-    ctx.register_command('usage-dashboard', command, description='Ouvrir l’onglet Consommation')
+    ctx.register_command('usage-dashboard', command, description='Open the Usage dashboard')
     if hasattr(ctx, 'on_unload'):
         ctx.on_unload(recorder.close)

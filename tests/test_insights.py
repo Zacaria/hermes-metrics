@@ -1,143 +1,174 @@
-import sqlite3
+import datetime as dt
+import json
 import time
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
-from dashboard import hm_summary, hm_core
+import types
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from dashboard import hm_core, hm_insights as insights, hm_summary as summary
+from test_summary import add_session, isolated, make_state, run_sql  # noqa: F401 (isolated is a fixture)
+
+# Dollars per million tokens, per bucket, of invented models: no rule may know a model by name.
+RATES = {'acme-big': 10, 'acme-mid': 5, 'acme-small': 1, 'acme-close': 8, 'other-cheap': 6, 'tiered': 1}
+KEYS = {'contract', 'timezone', 'period', 'generated_at', 'warming', 'failure', 'errors', 'facts', 'sessions', 'leads'}
+COLUMNS = ['day', 'hour', 'model', 'project', 'input', 'output', 'cache_read', 'cache_write', 'cost', 'cost_cache_write', 'sessions']
 
 
-def test_insights_contract(tmp_path, monkeypatch):
-    from dashboard import hm_insights
-    now = time.time()
-    schemas = ["CREATE TABLE sessions (id TEXT PRIMARY KEY, source TEXT, started_at REAL, model TEXT, cwd TEXT, title TEXT, parent_session_id TEXT, git_repo_root TEXT, profile_name TEXT)", "CREATE TABLE session_model_usage (session_id TEXT, model TEXT, billing_provider TEXT, input_tokens INTEGER, output_tokens INTEGER, cache_read_tokens INTEGER, cache_write_tokens INTEGER, cost_status TEXT)"]
-    with sqlite3.connect(tmp_path/'state.db') as db:
-        for sql in schemas: db.execute(sql)
-        db.execute("INSERT INTO sessions(id,source,started_at,model,cwd,title) VALUES ('root','cli',?,'claude-opus-5-5','/srv/hermes-ssd/workspaces/drive/branch','Tâche')", (now-100,))
-        db.execute("INSERT INTO sessions(id,source,started_at,model,parent_session_id) VALUES ('child','subagent',?,'claude-opus-5-5','root')", (now-90,))
-        for sid in ('root','child'):
-            db.execute("INSERT INTO session_model_usage(session_id,model,billing_provider,input_tokens,cache_read_tokens,cache_write_tokens) VALUES (?, 'claude-opus-5-5','anthropic',1000000,2000000,1000000)", (sid,))
-    result=hm_insights.calculate(7,tmp_path)
-    facts=result['facts']
-    assert facts['columns']==['day','hour','model','project','input','output','cache_read','cache_write','cost','cost_cache_write','sessions']
-    rows=[dict(zip(facts['columns'], row)) for row in facts['rows']]
-    assert sum(r['input'] for r in rows)==2000000
-    assert sum(r['sessions'] for r in rows)==2
-    assert all(facts['projects'][r['project']]=='drive' for r in rows)
-    assert result['tasks'][0]['subagents']==1 and result['tasks'][0]['total_cost_usd']>result['tasks'][0]['own_cost_usd']
-    assert not {'models','projects','calendar','hours','calendar_start'} & result.keys()
-    assert any(p['id']=='ecritures-cache' and 'link' not in p and p['action'] and p['filter'].get('model')=='claude-opus-5-5' for p in result['pistes'])
-    assert any(p['id']=='reutilisation-cache' and p['filter']=={'model':'claude-opus-5-5'} for p in result['pistes'])
-    assert any(p['id']=='projet-dominant' and p['filter']=={'project':'drive'} for p in result['pistes'])
-    assert hm_core.project_name('/home/hermes/repos/xyz/foo')=='xyz'
-    assert hm_core.project_name('/home/hermes/.hermes/kanban/boards/x/workspaces/a')=='Brouillons Kanban'
-    assert hm_core.project_name(None)=='Sans dossier'
-    monkeypatch.setattr(hm_core, 'repo_symlinks', lambda: [('/elsewhere/real','alias')])
-    assert hm_core.project_name('/elsewhere/real/child') == 'alias'
-    with sqlite3.connect(tmp_path/'state.db') as db:
-        db.execute("INSERT INTO sessions(id,source,started_at,model) VALUES ('unknown','cli',?,'unpriced-xyz')", (now-80,))
-        db.execute("INSERT INTO session_model_usage(session_id,model,billing_provider,input_tokens) VALUES ('unknown','unpriced-xyz','unknown',42)")
-    facts=hm_insights.calculate(7,tmp_path)['facts']
-    unknown=next(r for r in facts['rows'] if facts['models'][r[2]]=='unpriced-xyz')
-    assert unknown[8] is None and unknown[9] is None
-    # Pistes use the cached level matrix without reading the messages table.
-    with hm_summary.cache(tmp_path) as db:
-        db.execute('INSERT OR REPLACE INTO summaries VALUES (?,?,?)', (7, now, hm_summary.json.dumps({'levels': {'flags': [{'model':'claude-opus-5-5','units':2,'api_cost_usd':100}]}})))
-    with_summary=hm_insights.calculate(7,tmp_path)
-    assert any(p['id']=='simple-haut-de-gamme' and p['filter']=={'model':'claude-opus-5-5', 'level':'simple'} and 'link' not in p for p in with_summary['pistes'])
-    with hm_summary.cache(tmp_path) as db:
-        db.execute('UPDATE summaries SET data=? WHERE days=7', (hm_summary.json.dumps({'levels': {'flags': [{'model':'claude-opus-5-5','units':2,'api_cost_usd':0.01}]}}),))
-    assert not any(p['id']=='simple-haut-de-gamme' for p in hm_insights.calculate(7,tmp_path)['pistes'])
-    with sqlite3.connect(tmp_path/'state.db') as db:
-        db.execute('UPDATE session_model_usage SET cache_write_tokens=0')
-    assert not any(p['id']=='ecritures-cache' for p in hm_insights.calculate(7,tmp_path)['pistes'])
+@pytest.fixture(autouse=True)
+def prices(isolated, monkeypatch):
+    def lookup(model, provider=None, base_url=None):
+        if model not in RATES:
+            return None
+        rates = {k + '_cost_per_million': RATES[model] for k in summary.BUCKETS}
+        if model == 'tiered':
+            rates['output_cost_per_million'] = 2
+        return types.SimpleNamespace(**rates)
+
+    monkeypatch.setattr(hm_core, '_PRICES', {})
+    monkeypatch.setattr(hm_core, '_pricing_table', lambda: lookup)
 
 
-def test_all_tasks_are_available_before_filtering(tmp_path, monkeypatch):
-    from dashboard import hm_insights
-    now = time.time()
-    with sqlite3.connect(tmp_path/'state.db') as db:
-        db.execute('CREATE TABLE sessions (id TEXT, started_at REAL, cwd TEXT, model TEXT, source TEXT, parent_session_id TEXT, title TEXT)')
-        db.execute('CREATE TABLE session_model_usage (session_id TEXT, model TEXT, billing_provider TEXT, input_tokens INTEGER, output_tokens INTEGER, cache_read_tokens INTEGER, cache_write_tokens INTEGER)')
-        for i in range(25):
-            db.execute('INSERT INTO sessions VALUES (?,?,?,?,?,?,?)', (str(i), now-100, '/fiction/atelier', 'model-a' if i < 24 else 'model-b', 'cli', None, str(i)))
-            db.execute('INSERT INTO session_model_usage VALUES (?,?,NULL,?,0,0,0)', (str(i), 'model-a' if i < 24 else 'model-b', 25-i))
-    monkeypatch.setattr(hm_insights.core, 'price_usage', lambda model, provider, usage: {'api_equivalent_usd': usage.get('input_tokens', 0)})
-    tasks = hm_insights.calculate(7,tmp_path)['tasks']
-    assert len(tasks) == 25
-    assert tasks[-1]['model'] == 'model-b'
-    assert [t['total_cost_usd'] for t in tasks] == sorted((t['total_cost_usd'] for t in tasks), reverse=True)
+def spend(state, sid, model, at=100, *, parent=None, source='cli', cwd='/fiction/atelier', **tokens):
+    add_session(state, sid, time.time() - at, source=source, parent_session_id=parent, cwd=cwd, model=model,
+                usage={'model': model, **{k + '_tokens': v for k, v in tokens.items()}})
 
 
-def test_insights_http_validation():
-    from dashboard.plugin_api import router
-    app=FastAPI(); app.include_router(router)
-    with TestClient(app) as client:
-        response=client.get('/insights?days=5')
-        assert response.status_code==422
-        assert response.json()['detail']=='days must be 1, 7, 30 or 90'
+def leads(result):
+    return {item['id']: item for item in insights.present(result, {'task_columns': [], 'tasks': []})['leads']}
 
 
-def test_project_uses_hermes_project_name(tmp_path):
-    from dashboard import hm_insights
-    repo = tmp_path/'repos/drive'; repo.mkdir(parents=True)
-    with sqlite3.connect(tmp_path/'projects.db') as db:
-        db.execute('CREATE TABLE projects (id TEXT PRIMARY KEY, slug TEXT, name TEXT, primary_path TEXT, archived INTEGER DEFAULT 0)')
-        db.execute('CREATE TABLE project_folders (project_id TEXT, path TEXT)')
-        db.execute("INSERT INTO projects VALUES ('p1','driving-playground','Driving Playground',?,0)", (str(repo),))
-        db.execute("INSERT INTO project_folders VALUES ('p1',?)", (str(repo),))
-    projects = hm_core.hermes_projects(tmp_path)
-    assert projects == [(str(repo), 'Driving Playground')]
-    assert hm_core.project_name(str(repo/'src'), projects) == 'Driving Playground'
-    assert hm_core.project_name('/elsewhere/xyz', projects) == 'xyz'
-    real = [(__import__('os').path.realpath('/home/hermes/repos/drive'), 'Driving Playground')]
-    assert hm_core.project_name('/srv/hermes-ssd/workspaces/drive/some-card', real) == 'Driving Playground'
+def test_facts_sessions_and_contract_keys(tmp_path):
+    state = make_state(tmp_path / 'state.db')
+    spend(state, 'root', 'acme-big', input=1_000_000, cache_read=2_000_000, cache_write=1_000_000)
+    spend(state, 'child', 'acme-big[1m]', 90, parent='root', source='subagent', cwd=None, input=2_000_000)
+    spend(state, 'grandchild', 'acme-big', 80, parent='child', source='subagent', cwd=None, input=1_000_000)
+    spend(state, 'continued', 'acme-big', 70, parent='root', input=1_000_000)
+    spend(state, 'odd', 'unpriced-xyz', 60, input=42)
+    result = insights.present(insights.calculate(7, tmp_path), summary.empty(7, tmp_path))
+    assert set(result) == set(insights.empty(7, tmp_path)) == KEYS
+    assert result['contract'] == '1' and result['errors'] == [] and result['warming'] is False
+    facts = result['facts']
+    assert facts['columns'] == COLUMNS and facts['models'] == ['acme-big', 'unpriced-xyz'] and facts['projects'] == ['atelier']
+    rows = [dict(zip(COLUMNS, row)) for row in facts['rows']]
+    assert sum(r['input'] for r in rows) == 5_000_042 and sum(r['sessions'] for r in rows) == 5
+    assert sum(r['cost'] or 0 for r in rows) == 80 and sum(r['cost_cache_write'] or 0 for r in rows) == 10
+    assert [(r['cost'], r['cost_cache_write']) for r in rows if r['model'] == 1] == [(None, None)]
+    root, continued, odd = result['sessions']
+    assert root['session_id'] == 'root' and root['subagents'] == 2
+    assert (root['own_cost_usd'], root['subagents_cost_usd'], root['total_cost_usd'], root['tokens']) == (40, 30, 70, 7_000_000)
+    assert continued['session_id'] == 'continued' and continued['subagents'] == 0 and continued['subagents_cost_usd'] == 0
+    assert (odd['own_cost_usd'], odd['total_cost_usd'], odd['tokens']) == (None, None, 42)
+    assert set(root) == {'session_id', 'title', 'profile', 'source', 'model', 'project', 'started_at', 'own_cost_usd',
+                         'subagents_cost_usd', 'subagents', 'total_cost_usd', 'tokens'}
 
-def test_facts_window_and_session_count(tmp_path, monkeypatch):
-    import datetime as dt
-    from dashboard import hm_insights
-    now = 1766190000
-    monkeypatch.setattr(hm_insights.time, 'time', lambda: now)
-    day = dt.datetime.fromtimestamp(now, hm_summary.PARIS).date()
-    midnight = lambda d: dt.datetime.combine(d, dt.time(), hm_summary.PARIS).timestamp()
-    old = midnight(day - dt.timedelta(days=370)) + 3600
-    outside = midnight(day - dt.timedelta(days=371)) + 3600
-    with sqlite3.connect(tmp_path/'state.db') as db:
-        db.execute('CREATE TABLE sessions (id TEXT, started_at REAL, cwd TEXT, model TEXT, source TEXT, parent_session_id TEXT, title TEXT)')
-        db.execute('CREATE TABLE session_model_usage (session_id TEXT, model TEXT, billing_provider TEXT, input_tokens INTEGER, output_tokens INTEGER, cache_read_tokens INTEGER, cache_write_tokens INTEGER)')
-        for sid, stamp in [('one', now-100), ('old', old), ('outside', outside)]:
-            db.execute('INSERT INTO sessions VALUES (?,?,?,NULL,NULL,NULL,NULL)', (sid, stamp, '/fiction/atelier'))
-        for sid, model, count in [('one','fiction-a',10), ('one','fiction-a',5), ('one','fiction-b',20), ('old','fiction-a',30), ('outside','fiction-a',40)]:
-            db.execute('INSERT INTO session_model_usage VALUES (?,?,NULL,?,0,0,0)', (sid,model,count))
-    monkeypatch.setattr(hm_insights.core, 'price_usage', lambda model, provider, usage: {'api_equivalent_usd': None})
-    facts=hm_insights.calculate(7,tmp_path)['facts']; rows=facts['rows']
-    assert sum(r[4] for r in rows)==65
-    assert any(r[4] == 15 and r[10] == 1 for r in rows)
-    assert sum(r[10] for r in rows)==2
-    assert len([r for r in rows if r[0]==midnight(day-dt.timedelta(days=370))])==1
-    assert all(r[8] is None and r[9] is None for r in rows)
-    models, projects, _ = hm_insights.aggregate(facts, now-7*86400, now)
-    assert sum(m['tokens']['input'] for m in models)==35
-    assert projects[0]['sessions']==1
 
-def test_synthetic_fixture_cross_filters():
-    import json
-    from pathlib import Path
+def test_facts_cover_370_local_days(tmp_path, monkeypatch):
+    monkeypatch.setenv('HERMES_TIMEZONE', 'Pacific/Auckland')
+    zone = ZoneInfo('Pacific/Auckland')
+    now = 1_797_940_000
+    monkeypatch.setattr(time, 'time', lambda: now)
+    first = dt.datetime.fromtimestamp(now, zone).date() - dt.timedelta(days=370)
+    midnight = dt.datetime.combine(first, dt.time(), zone).timestamp()
+    state = make_state(tmp_path / 'state.db')
+    for sid, at, count in [('now', now - 100, 10), ('old', midnight + 3600, 30), ('outside', midnight - 3600, 40)]:
+        spend(state, sid, 'acme-big', now - at, input=count)
+    result = insights.calculate(7, tmp_path)
+    rows = result['facts']['rows']
+    assert result['timezone'] == 'Pacific/Auckland' and sum(r[4] for r in rows) == 40
+    assert rows[0][:2] == [int(midnight), 1]
+    assert [s['session_id'] for s in result['sessions']] == ['now']
+
+
+def test_cache_project_and_subagent_leads(tmp_path):
+    state = make_state(tmp_path / 'state.db')
+    spend(state, 'root', 'acme-big', input=1_000_000, cache_write=10_000_000)
+    spend(state, 'child', 'acme-big', 90, parent='root', source='subagent', input=20_000_000)
+    found = leads(insights.calculate(1, tmp_path))
+    assert found['cache-writes']['filter'] == {'model': 'acme-big'}
+    assert found['cache-writes']['text'] == 'Cache writes cost $100, 32% of the total; acme-big spends the most on them'
+    assert found['cache-reuse']['text'] == 'acme-big reads only 0% of its context from the cache'
+    assert found['dominant-project'] == {'id': 'dominant-project', 'text': 'atelier: 100% of the cost ($310)', 'gain_usd': None,
+                                         'action': 'Check the most expensive tasks of this project.', 'filter': {'project': 'atelier'}}
+    assert found['subagents']['filter'] == {'kind': 'subagent'}
+    assert found['subagents']['text'] == '1 session spends more on sub-agents than on the main agent: $200 in sub-agents'
+    assert 'cost-per-million' not in found
+
+
+def test_no_lead_without_a_reason(tmp_path):
+    state = make_state(tmp_path / 'state.db')
+    for i in range(5):
+        spend(state, str(i), 'acme-big', cwd=f'/fiction/{i}', input=100_000, cache_read=10_000_000)
+    assert leads(insights.calculate(7, tmp_path)) == {}
+
+
+def test_cost_per_million_rise(tmp_path):
+    state = make_state(tmp_path / 'state.db')
+    add_session(state, 'early', time.time() - 6 * 86400, usage={'model': 'tiered', 'input_tokens': 1_000_000})
+    add_session(state, 'late', time.time() - 100, usage={'model': 'tiered', 'output_tokens': 1_000_000})
+    found = leads(insights.calculate(7, tmp_path))
+    assert found['cost-per-million']['text'] == 'tiered: cost per million tokens up 100% over the last third of the period'
+    assert 'cost-per-million' not in leads(insights.calculate(1, tmp_path))
+
+
+def test_simple_tasks_lead_comes_from_the_summary_at_response_time(tmp_path):
+    state = make_state(tmp_path / 'state.db')
+    spend(state, 'big', 'acme-big', input=10_000_000)
+    for i, model in enumerate(('acme-mid', 'acme-small', 'acme-close', 'other-cheap')):
+        spend(state, model, model, 86400 * (30 + i), input=1)
+    value = insights.calculate(7, tmp_path)
+    columns = summary.TASK_COLUMNS
+    row = lambda model, level, cost: [dict(model=model, level=level, cost_usd=cost).get(c) for c in columns]
+    tasks = {'task_columns': columns, 'tasks': [row('acme-big', 'simple', 30), row('acme-big', 'simple', 10),
+                                               row('acme-big', 'hard', 500), row('acme-mid', 'simple', None)]}
+    found = next(x for x in insights.present(value, tasks)['leads'] if x['id'] == 'simple-on-expensive-model')
+    # acme-mid is the most expensive model of the family at 60% of the cost or less (acme-close is 80%).
+    assert found == {'id': 'simple-on-expensive-model', 'gain_usd': 20, 'filter': {'model': 'acme-big', 'level': 'simple'},
+                     'text': '2 simple tasks on acme-big cost $40.00; on acme-mid, about $20.00', 'action': 'Try acme-mid for simple tasks.'}
+    cheap = {'task_columns': columns, 'tasks': [row('acme-big', 'simple', 1.5)]}
+    assert not any(x['id'] == 'simple-on-expensive-model' for x in insights.present(value, cheap)['leads'])
+
+
+def test_at_most_five_leads_the_largest_first():
+    value = {'_leads': [insights.lead(i, str(i), 'text', 'action', {}) for i in range(8)]}
+    assert [x['id'] for x in insights.present(value, {'task_columns': [], 'tasks': []})['leads']] == ['7', '6', '5', '4', '3']
+
+
+def test_cold_start_keeps_the_simple_tasks_lead(tmp_path):
+    state = make_state(tmp_path / 'state.db')
+    add_session(state, 'big', time.time() - 100, source='subagent', model='acme-big', ended_at=time.time() - 90,
+                usage={'model': 'acme-big', 'input_tokens': 1_000_000})
+    spend(state, 'old', 'acme-small', 86400 * 40, input=1)
+    deadline = time.time() + 10
+    result = insights.get_cached(7)
+    assert result['warming'] is True and result['leads'] == []
+    while result['warming'] and time.time() < deadline:
+        time.sleep(.02)
+        result = insights.get_cached(7)
+    assert result['warming'] is False and result['failure'] is None
+    assert 'simple-on-expensive-model' in {x['id'] for x in result['leads']}
+
+
+def test_insights_stay_warming_while_the_summary_is_calculated(tmp_path, monkeypatch):
+    monkeypatch.setattr(insights, 'CACHE', {(str(tmp_path), 7): (time.time(), insights.calculate(7, tmp_path))})
+    monkeypatch.setattr(summary, 'get_cached', lambda days: summary.empty(days, tmp_path))
+    assert insights.get_cached(7)['warming'] is True
+
+
+def test_unreadable_database_and_price_table_are_reported(tmp_path, monkeypatch):
+    (tmp_path / 'state.db').write_text('not a database' * 100)
+    spend(make_state(tmp_path / 'profiles/builder/state.db'), 'a', 'acme-big', input=4)
+    monkeypatch.setattr(hm_core, '_PRICES', {})
+    monkeypatch.setattr(hm_core, '_pricing_table', lambda: (_ for _ in ()).throw(ImportError('hermes_yaml')))
+    result = insights.calculate(7, tmp_path)
+    assert result['errors'] == ['Unreadable session database: ' + str(tmp_path / 'state.db'), summary.PRICING_ERROR]
+    assert result['sessions'][0]['profile'] == 'builder' and result['sessions'][0]['total_cost_usd'] is None
+    assert result['facts']['rows'][0][4] == 4 and result['facts']['rows'][0][8] is None
+
+
+def test_desktop_fixtures_follow_the_contract():
     folder = Path(__file__).parent / 'fixtures'
-    data = json.loads((folder/'insights.sample.json').read_text())
-    activity = json.loads((folder/'activity.sample.json').read_text())
-    summary = json.loads((folder/'summary.sample.json').read_text())
-    assert data['period'] == activity['period'] == summary['period']
-    facts = data['facts']; rows = facts['rows']
-    assert len(facts['models']) == len(facts['projects']) == 3
-    start, end = data['period']['start'], data['period']['end']
-    assert all(2*start-end <= row[0] < end for row in rows)
-    assert any(row[0] < start for row in rows)
-    assert any(row[0] >= start for row in rows)
-    assert all(len(row) == len(facts['columns']) for row in rows)
-    def totals(rows, key):
-        out = {}
-        for row in rows: out[row[key]] = out.get(row[key], 0) + sum(row[4:8])
-        return out
-    assert totals(rows, 3) != totals([r for r in rows if r[2] == 0], 3)
-    assert totals(rows, 2) != totals([r for r in rows if r[3] == 0], 2)
-    assert totals(rows, 1) != totals([r for r in rows if r[2] == 0], 1)
-    assert totals(rows, 1) != totals([r for r in rows if r[3] == 0], 1)
+    for name in ('insights.sample.json', 'cold-insights.sample.json'):
+        data = json.loads((folder / name).read_text())
+        assert set(data) == KEYS and data['facts']['columns'] == COLUMNS

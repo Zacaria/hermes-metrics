@@ -1,10 +1,10 @@
 {
   "name": "hermes-metrics",
-  "label": "Consommation",
-  "description": "Consommation et indicateurs de travail Hermes.",
+  "label": "Usage",
+  "description": "Where your tokens go and what they cost: per model, project, day and task.",
   "icon": "BarChart3",
-  "version": "0.8.1",
-  "tab": {"path": "/consommation", "position": "after:pilotage"},
+  "version": "0.9.0",
+  "tab": {"path": "/usage", "position": "after:analytics"},
   "entry": "dist/index.js",
   "css": "dist/style.css",
   "api": "plugin_api.py"

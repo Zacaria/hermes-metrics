@@ -7,6 +7,17 @@ import time
 from pathlib import Path
 
 
+def root_path():
+    explicit = os.getenv('HERMES_METRICS_ROOT')
+    if explicit:
+        return Path(explicit).expanduser()
+    home = os.getenv('HERMES_HOME')
+    if home:
+        path = Path(home).expanduser()
+        return path.parent.parent if path.parent.name == 'profiles' else path
+    return Path.home() / '.hermes'
+
+
 def current_profile(root):
     """Hermes names the profile after HERMES_HOME (~/.hermes = default, ~/.hermes/profiles/<name>).
 
@@ -47,15 +58,6 @@ class EventRecorder:
             return
         self._enqueue('call', payload)
 
-    def request(self, **payload):
-        self._enqueue('request', payload)
-
-    def resolve(self, **payload):
-        self._enqueue('resolve', payload)
-
-    def approval(self, **payload):
-        self._enqueue('approval', payload)
-
     def flush(self):
         self.queue.join()
 
@@ -75,11 +77,7 @@ class EventRecorder:
                     db = sqlite3.connect(self.path, timeout=0.1)
                     db.execute('PRAGMA journal_mode=WAL')
                     db.execute('PRAGMA busy_timeout=100')
-                    db.executescript('''CREATE TABLE IF NOT EXISTS calls (ts REAL, session_id TEXT, profile TEXT, model TEXT, provider TEXT, duration REAL, input_tokens INTEGER, output_tokens INTEGER, cache_read_tokens INTEGER, cache_write_tokens INTEGER, reasoning_tokens INTEGER, finish_reason TEXT);
-CREATE TABLE IF NOT EXISTS approvals (ts REAL, session_id TEXT, pattern_key TEXT, description TEXT, choice TEXT);
-CREATE TABLE IF NOT EXISTS waits (request_id TEXT PRIMARY KEY, kind TEXT, session_id TEXT, requested_at REAL, resolved_at REAL, outcome TEXT, platform TEXT);''')
-                    if 'platform' not in {row[1] for row in db.execute('PRAGMA table_info(waits)')}:
-                        db.execute('ALTER TABLE waits ADD COLUMN platform TEXT')
+                    db.execute('CREATE TABLE IF NOT EXISTS calls (ts REAL, session_id TEXT, profile TEXT, model TEXT, provider TEXT, duration REAL, input_tokens INTEGER, output_tokens INTEGER, cache_read_tokens INTEGER, cache_write_tokens INTEGER, reasoning_tokens INTEGER, finish_reason TEXT)')
                 now = time.time()
                 if kind == 'call':
                     usage = payload.get('usage') or {}
@@ -87,13 +85,6 @@ CREATE TABLE IF NOT EXISTS waits (request_id TEXT PRIMARY KEY, kind TEXT, sessio
                         continue
                     buckets = [int(usage.get(k + '_tokens') or 0) for k in ('input', 'output', 'cache_read', 'cache_write', 'reasoning')]
                     db.execute('INSERT INTO calls VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', (payload.get('ended_at') or now, payload.get('session_id'), self.profile, payload.get('model'), payload.get('provider'), payload.get('api_duration'), *buckets, payload.get('finish_reason')))
-                elif kind == 'request' and payload.get('request_id'):
-                    db.execute('INSERT OR IGNORE INTO waits(request_id,kind,session_id,requested_at,platform) VALUES (?,?,?,?,?)', (payload['request_id'], payload.get('kind'), payload.get('session_id'), now, payload.get('platform')))
-                elif kind == 'approval' and payload.get('choice'):
-                    # Only the rule label and the choice: the command itself may hold secrets.
-                    db.execute('INSERT INTO approvals VALUES (?,?,?,?,?)', (now, payload.get('session_id'), payload.get('pattern_key'), (payload.get('description') or '')[:120], payload.get('choice')))
-                elif kind == 'resolve' and payload.get('request_id'):
-                    db.execute('UPDATE waits SET resolved_at=?,outcome=? WHERE request_id=? AND resolved_at IS NULL', (now, payload.get('outcome'), payload['request_id']))
                 db.commit()
             except Exception:
                 if db:
