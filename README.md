@@ -7,7 +7,7 @@
 **Know where every token goes, and what it costs.**
 Tokens and API-equivalent cost per model, project, day and task, inside [Hermes Agent](https://hermes-agent.nousresearch.com/docs).
 
-![version](https://img.shields.io/badge/version-0.10.1-ffe6cb?labelColor=041c1c)
+![version](https://img.shields.io/badge/version-0.10.2-ffe6cb?labelColor=041c1c)
 ![Hermes plugin](https://img.shields.io/badge/Hermes-plugin-ffe6cb?labelColor=041c1c)
 ![licence](https://img.shields.io/badge/licence-MIT-ffe6cb?labelColor=041c1c)
 
@@ -45,7 +45,7 @@ The **Calendar** shows a year at a glance, one square per day. Click a day to se
 
 ### Find what to change first
 
-**Savings** ranks at most five leads by the money at stake, such as simple tasks running on an expensive model. Each one opens the tasks it is about.
+**Savings** shows up to five leads: positive estimated savings first, largest first, followed by observations under **Worth checking**. The count includes only quantified savings. Each lead opens the tasks it is about.
 
 <img src="docs/img/feature-savings.png" alt="Ranked savings leads" width="100%">
 

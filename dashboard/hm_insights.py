@@ -114,7 +114,7 @@ def find_leads(days, start, now, models, projects, sessions):
         top = max(models, key=lambda name: models[name]['write'] or 0)
         found.append(lead(writes, 'cache-writes',
                           f'Cache writes cost {money(writes)}, {percent(writes / total)} of the total; {top} spends the most on them',
-                          "Reduce this model's cache writes.", {'model': top}))
+                          'Check this model’s cache-write usage.', {'model': top}))
     for name, m in models.items():
         cost = m['cost']
         if cost is None:
@@ -239,7 +239,7 @@ def calculate(days, root=None):
 
 
 def present(value, tasks):
-    """The contract payload: adds the simple-task lead from the summary's tasks and keeps the five largest leads."""
+    """Add the task lead; prioritize quantified savings, then observations by money at stake."""
     result = {k: v for k, v in value.items() if not k.startswith('_')}
     cheaper = value.get('_cheaper', {})
     simple = {}
@@ -257,7 +257,12 @@ def present(value, tasks):
             found.append(lead(saving, 'simple-on-expensive-model',
                               f"{plural(count, 'simple task')} on {model} cost {money(cost)}; on {other}, about {money(cost - saving)}",
                               f'Try {other} for simple tasks.', {'model': model, 'level': 'simple'}, round(saving, 2)))
-    result['leads'] = [item for _, item in sorted(found, key=lambda x: -x[0])[:5]]
+    def rank(entry):
+        impact, item = entry
+        gain = item['gain_usd']
+        return (0, -gain) if gain is not None and gain > 0 else (1, -impact)
+
+    result['leads'] = [item for _, item in sorted(found, key=rank)[:5]]
     return result
 
 

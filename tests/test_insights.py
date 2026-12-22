@@ -130,9 +130,29 @@ def test_simple_tasks_lead_comes_from_the_summary_at_response_time(tmp_path):
     assert not any(x['id'] == 'simple-on-expensive-model' for x in insights.present(value, cheap)['leads'])
 
 
-def test_at_most_five_leads_the_largest_first():
-    value = {'_leads': [insights.lead(i, str(i), 'text', 'action', {}) for i in range(8)]}
-    assert [x['id'] for x in insights.present(value, {'task_columns': [], 'tasks': []})['leads']] == ['7', '6', '5', '4', '3']
+def test_five_leads_prioritize_positive_estimated_savings_over_spend():
+    value = {'_leads': [insights.lead(1000, 'observation', 'text', 'action', {}),
+                        insights.lead(3, 'small', 'text', 'action', {}, 3),
+                        insights.lead(1, 'large', 'text', 'action', {}, 12),
+                        *[insights.lead(i, f'other-{i}', 'text', 'action', {}) for i in range(4)]]}
+    result = insights.present(value, {'task_columns': [], 'tasks': []})['leads']
+    assert [x['id'] for x in result] == ['large', 'small', 'observation', 'other-3', 'other-2']
+
+
+def test_more_than_five_quantified_savings_fill_every_slot():
+    value = {'_leads': [insights.lead(999, 'observation', 'text', 'action', {}, None),
+                        insights.lead(998, 'zero', 'text', 'action', {}, 0),
+                        *[insights.lead(1, str(i), 'text', 'action', {}, i) for i in range(1, 8)]]}
+    result = insights.present(value, {'task_columns': [], 'tasks': []})['leads']
+    assert [x['id'] for x in result] == ['7', '6', '5', '4', '3']
+
+
+def test_cache_write_is_an_observation_not_an_unsupported_reduction(tmp_path):
+    state = make_state(tmp_path / 'state.db')
+    spend(state, 'root', 'acme-big', cache_write=1_000_000)
+    item = leads(insights.calculate(1, tmp_path))['cache-writes']
+    assert item['gain_usd'] is None
+    assert item['action'] == 'Check this model’s cache-write usage.'
 
 
 def test_cold_start_keeps_the_simple_tasks_lead(tmp_path):

@@ -23,16 +23,18 @@ The [API](api.md) describes the fields. This page explains the rules behind the 
 
 ## Savings
 
-At most five leads, ranked by the money at stake:
+At most five leads: positive estimated savings first, ordered by estimated gain; remaining slots contain observations ordered by money at stake. Observations appear under **Worth checking** and are not counted as savings. When none are quantified, the view says no estimated savings were found.
 
 1. Simple tasks on an expensive model: the same tokens priced at a model of the same family that costs at most 60% as much, among those you already use. Shown from $1.
-2. Cache writes: at least 20% of the cost.
+2. Cache writes: at least 20% of the cost. This is an observation to investigate, not an estimate or a recommendation to reduce writes.
 3. Cache reuse: below 90% for a model that accounts for at least 5% of the cost.
 4. Dominant project: at least 30% of the cost.
 5. Cost per million tokens: up at least 20% over the last third of the period (7 days or more).
 6. Sub-agents: sessions where they cost more than the main agent, from 10% of the cost.
 
 Leads are signals, not guaranteed savings: a cheaper model can give a weaker result.
+
+Regression coverage: `pytest -q tests/test_insights.py` exercises ranking and rule calculations with fictional usage. `node tests/ui/savings.mjs` exercises the web and generated desktop views, counts, empty state and entry timing; `node tests/ui/task-selection.mjs` checks task navigation using synthetic fixtures. These tests do not exercise an installed plugin.
 
 ## Projects
 
