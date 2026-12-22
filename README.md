@@ -7,7 +7,7 @@
 **Know where every token goes, and what it costs.**
 Tokens and API-equivalent cost per model, project, day and task, inside [Hermes Agent](https://hermes-agent.nousresearch.com/docs).
 
-![version](https://img.shields.io/badge/version-0.11.1-ffe6cb?labelColor=041c1c)
+![version](https://img.shields.io/badge/version-0.11.2-ffe6cb?labelColor=041c1c)
 ![Hermes plugin](https://img.shields.io/badge/Hermes-plugin-ffe6cb?labelColor=041c1c)
 ![licence](https://img.shields.io/badge/licence-MIT-ffe6cb?labelColor=041c1c)
 
@@ -51,7 +51,7 @@ The **Calendar** shows a year at a glance, one square per day. Click a day to se
 
 ### Find any task, with its price
 
-**Tasks** lists every chat request, sub-agent and Kanban card with its duration, tokens and cost, and shows them on a timeline, by duration and cost, or by profile.
+**Tasks** lists every chat request, sub-agent and Kanban card with its duration, tokens and cost, and shows them on a timeline, by duration and cost, or by profile. For a card, click its full ID to copy it for Kanban search; the same applies to a card returned by **Fix me**.
 
 <img src="docs/img/feature-tasks.png" alt="Filterable list of tasks with duration, tokens and cost" width="100%">
 

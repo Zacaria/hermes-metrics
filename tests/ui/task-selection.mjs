@@ -7,7 +7,7 @@ const byCost=list=>[...list].sort((a,b)=>(b.cost_usd??-1)-(a.cost_usd??-1));
 const grouped=list=>{const groups=new Map();for(const u of list){const k=u.project||'No project';if(!groups.has(k))groups.set(k,[]);groups.get(k).push(u);}return [...groups.values()].flat();};
 const count=n=>n+(n===1?' task':' tasks');
 const filter=(page,label)=>page.locator('.hm-task-filters label').filter({hasText:new RegExp('^'+label)});
-const titles=page=>page.locator('#hm-panel tbody tr td:first-child').allTextContents();
+const titles=page=>page.locator('#hm-panel tbody tr td:first-child .hm-task-label').allTextContents();
 const answers=async (page,n)=>assert.match(await page.locator('.hm-answer').innerText(),new RegExp('^'+count(n)+'\\b'));
 
 await run([

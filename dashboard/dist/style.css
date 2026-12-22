@@ -169,7 +169,7 @@ a[href$="/usage"]:not([href*="://"])::before{content:"";width:.875rem;height:.87
 .hm-root .hm-rack-search .hm-icon{color:var(--hm-soft)}
 .hm-root .hm-rack-search input{flex:1 1 0;width:0;height:100%;border:0;background:transparent;color:inherit;font:inherit}
 .hm-root .hm-rack-search input:focus-visible{outline:none}
-.hm-root .hm-rack-search kbd{color:var(--hm-soft);font-size:12px;white-space:nowrap}
+.hm-root .hm-rack-search kbd{color:var(--hm-soft);font-size:12px;white-space:nowrap;border:1px solid var(--hm-line);border-radius:4px;padding:1px 6px}
 .hm-root .hm-rack-search:hover,.hm-root .hm-rack-search:focus-within{border-color:var(--hm-accent)}
 .hm-root .hm-rack-search:focus-within{box-shadow:0 0 0 2px var(--hm-accent)}
 .hm-root .hm-strip{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;align-items:baseline;width:100%;min-height:48px;padding:7px 10px 7px 12px;border:0;border-left:3px solid transparent;border-bottom:1px solid var(--hm-line);background:transparent;text-align:left}
@@ -212,7 +212,14 @@ a[href$="/usage"]:not([href*="://"])::before{content:"";width:.875rem;height:.87
 .hm-root .hm-lead-actions>button,.hm-root .hm-dialog button{display:inline-flex;align-items:center;justify-content:center;min-height:30px;padding:3px 10px;border:1px solid var(--hm-line);border-radius:6px;background:var(--hm-card);color:var(--hm-text);font:inherit;white-space:nowrap}
 .hm-root .hm-lead-actions>button:hover,.hm-root .hm-dialog button:hover{border-color:var(--hm-text)}
 .hm-root .hm-lead-actions>.hm-primary,.hm-root .hm-dialog .hm-primary{border-color:var(--hm-text);background:var(--hm-text);color:var(--background-base,var(--background))}
-.hm-root .hm-fix{white-space:nowrap}
+.hm-root .hm-fix{white-space:normal}
+.hm-root .hm-copy-wrap{display:inline;white-space:normal}
+.hm-root .hm-card-id{font:inherit;color:var(--hm-text);background:transparent;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere;word-break:break-all;text-align:left}
+.hm-root .hm-copy-status:not(:empty){margin-left:4px;color:var(--hm-soft);font-size:12px}
+.hm-root .hm-gantt-row.hm-gantt-card,.hm-root .hm-gantt-sessions .hm-gantt-row.hm-gantt-card{height:auto;min-height:44px}
+.hm-root .hm-gantt-row.hm-gantt-card>span{white-space:normal;overflow:visible}
+.hm-root .hm-gantt-title{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:640px){.hm-root .hm-card-id{min-height:44px}}
 .hm-root .hm-dialog{width:min(680px,calc(100vw - 32px));max-height:min(760px,calc(100dvh - 32px));margin:auto;padding:20px;border:1px solid var(--hm-line);border-radius:12px;background:var(--background-base,var(--background,Canvas));color:var(--hm-text);font-size:14px;text-align:left}
 .hm-root .hm-dialog[open]{display:flex;flex-direction:column;gap:14px}
 .hm-root .hm-dialog::backdrop{background:rgb(0 0 0/.55)}
