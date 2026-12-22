@@ -302,18 +302,14 @@ def get_cached(days, project=None):
     root = summary.root_path(); key = (str(root), days); now = time.time()
     with LOCK:
         record = CACHE.get(key); stale = not record or now-record[0] > 180
-        if stale and key not in WORKING:
-            WORKING.add(key)
-            def work():
-                try:
-                    value = calculate_base(days, root)
-                    with LOCK:
-                        old = CACHE.get(key)
-                        if not old or not value['meta']['errors'] or old[1]['meta']['errors']:
-                            CACHE[key] = (time.time(), value)
-                finally:
-                    with LOCK: WORKING.discard(key)
-            threading.Thread(target=work, daemon=True, name='metrics-routing').start()
+    if stale:
+        def work():
+            value = calculate_base(days, root)
+            with LOCK:
+                old = CACHE.get(key)
+                if not old or not value['meta']['errors'] or old[1]['meta']['errors']:
+                    CACHE[key] = (time.time(), value)
+        summary.refresh(WORKING, LOCK, 'routing', key, 'metrics-routing', work)
     try:
         settings = json.loads((summary.cache_path(root).parent / 'router-settings.json').read_text())
     except (OSError, ValueError):
@@ -323,4 +319,4 @@ def get_cached(days, project=None):
     else:
         result = empty(days)
     result['settings'] = settings
-    return result
+    return summary.response(result, 'routing', key, LOCK)

@@ -27,6 +27,41 @@ WORKING = set()
 BUCKETS = ('input', 'output', 'cache_read', 'cache_write')
 PARIS = ZoneInfo('Europe/Paris')
 logger = logging.getLogger(__name__)
+FAILURES = {}
+RETRY_S = 30
+TURN_LOCKS = [threading.Lock() for _ in range(64)]
+
+
+def refresh(working, lock, kind, key, name, job):
+    with lock:
+        failed = FAILURES.get((kind, key))
+        if key in working or (failed and time.time()-failed[0] < RETRY_S): return
+        working.add(key)
+    def work():
+        try:
+            job()
+        except Exception as error:
+            logger.exception('hermes-metrics: %s calculation failed', kind)
+            with lock: FAILURES[(kind, key)] = (time.time(), f'Le calcul a échoué ({type(error).__name__} : {error}). Nouvel essai automatique.')
+        else:
+            with lock: FAILURES.pop((kind, key), None)
+        finally:
+            with lock: working.discard(key)
+    threading.Thread(target=work, daemon=True, name=name).start()
+
+
+def response(value, kind, key, lock):
+    with lock: failure = FAILURES.get((kind, key))
+    message = failure[1] if failure else None
+    result = dict(value, failure=message, errors=list(value.get('errors', [])))
+    if message: result['errors'].append(message)
+    return result
+
+
+def log_cache_error(error):
+    if isinstance(error, FileNotFoundError) or isinstance(error, sqlite3.OperationalError) and 'no such table' in str(error):
+        return
+    logger.exception('hermes-metrics: cannot read cache')
 
 
 def root_path():
@@ -46,7 +81,9 @@ def ro(path):
 def cache(root):
     p = cache_path(root)
     p.parent.mkdir(parents=True, exist_ok=True)
-    c = sqlite3.connect(p, timeout=5)
+    # One write per statement: an open transaction would lock the cache for the whole calculation.
+    c = sqlite3.connect(p, timeout=30, isolation_level=None)
+    c.execute('PRAGMA journal_mode=WAL'); c.execute('PRAGMA synchronous=NORMAL')
     c.executescript('DROP TABLE IF EXISTS turns; CREATE TABLE IF NOT EXISTS turns_v2 (path TEXT, session_id TEXT, activity REAL, data TEXT, PRIMARY KEY(path,session_id)); CREATE TABLE IF NOT EXISTS summaries (days INTEGER PRIMARY KEY, ts REAL, data TEXT); CREATE TABLE IF NOT EXISTS kpis (days INTEGER PRIMARY KEY, ts REAL, data TEXT);')
     return c
 
@@ -78,12 +115,14 @@ def empty(days, root):
 
 def cached_turns(c, path, session, settings):
     key = str(path.resolve()); activity = session['last_activity_at'] or session['started_at']
-    row = c.execute('SELECT activity,data FROM turns_v2 WHERE path=? AND session_id=?', (key, session['id'])).fetchone()
-    if row and row[0] == activity:
-        return json.loads(row[1])
-    turns = extract_turns(path, session['id'], settings)
-    c.execute('INSERT OR REPLACE INTO turns_v2 VALUES (?,?,?,?)', (key, session['id'], activity, json.dumps(turns)))
-    return turns
+    # Periods and views overlap: the second calculation waits for a session instead of reading it again.
+    with TURN_LOCKS[hash((key, session['id'])) % len(TURN_LOCKS)]:
+        row = c.execute('SELECT activity,data FROM turns_v2 WHERE path=? AND session_id=?', (key, session['id'])).fetchone()
+        if row and row[0] == activity:
+            return json.loads(row[1])
+        turns = extract_turns(path, session['id'], settings)
+        c.execute('INSERT OR REPLACE INTO turns_v2 VALUES (?,?,?,?)', (key, session['id'], activity, json.dumps(turns)))
+        return turns
 
 
 # Pilotage 3.17.1 dropped this script from its package; it lives here and reads Pilotage's rules.
@@ -333,7 +372,7 @@ def calculate(days, root=None, _capture=None):
         errors.append('KPIs Pilotage indisponibles')
     if _capture is not None:
         _capture.update(units=units, sessions=sessions, settings=settings)
-    c.commit(); c.close(); return result
+    c.close(); return result
 
 
 def get_cached(days):
@@ -347,25 +386,15 @@ def get_cached(days):
                     cached=json.loads(row[1]); stale=time.time()-row[0]>180
                     if cached.get('contract') != '0.7.0' or 'projects' not in cached or 'levels_total' not in cached or any('hermes_project' not in p for p in cached['projects']):
                         cached = None; stale = True
-    except Exception:
-        pass
+    except Exception as error:
+        log_cache_error(error)
     if stale:
-        with LOCK:
-            if not WORKING:
-                WORKING.add(key)
-                def work():
-                    try:
-                        value=calculate(days,root)
-                        # A partial result (one base unreadable) never replaces a complete one; the next request retries.
-                        if cached and not cached.get('errors') and any(e.startswith('Base de sessions') or e == PRICING_ERROR for e in value['errors']):
-                            return
-                        with cache(root) as c: c.execute('INSERT OR REPLACE INTO summaries VALUES(?,?,?)',(days,time.time(),json.dumps(value)))
-                    except Exception:
-                        pass
-                    finally:
-                        with LOCK: WORKING.discard(key)
-                threading.Thread(target=work,daemon=True,name='metrics-summary').start()
-    if cached:
-        cached['warming']=stale
-        return cached
-    return empty(days,root)
+        def work():
+            value=calculate(days,root)
+            # A partial result never replaces a complete one.
+            if cached and not cached.get('errors') and any(e.startswith('Base de sessions') or e == PRICING_ERROR for e in value['errors']):
+                return
+            with cache(root) as c: c.execute('INSERT OR REPLACE INTO summaries VALUES(?,?,?)',(days,time.time(),json.dumps(value)))
+        refresh(WORKING, LOCK, 'summary', key, 'metrics-summary', work)
+    value = dict(cached, warming=stale) if cached else empty(days,root)
+    return response(value, 'summary', key, LOCK)

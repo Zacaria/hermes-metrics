@@ -7,7 +7,7 @@
 **Know where every token goes.**
 Tokens, API-equivalent cost and the work behind them, per model, project and task, inside [Hermes Agent](https://hermes-agent.nousresearch.com/docs).
 
-![version](https://img.shields.io/badge/version-0.8.0-ffe6cb?labelColor=041c1c)
+![version](https://img.shields.io/badge/version-0.8.1-ffe6cb?labelColor=041c1c)
 ![Hermes plugin](https://img.shields.io/badge/Hermes-plugin-ffe6cb?labelColor=041c1c)
 ![licence](https://img.shields.io/badge/licence-MIT-ffe6cb?labelColor=041c1c)
 

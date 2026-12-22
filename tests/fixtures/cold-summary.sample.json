@@ -1,0 +1,78 @@
+{
+  "contract": "0.7.0",
+  "generated_at": 1797902824.7316566,
+  "warming": true,
+  "period": {
+    "days": 7,
+    "start": 1797298024.7316566,
+    "end": 1797902824.7316566
+  },
+  "thresholds": {
+    "tools": [
+      15,
+      60
+    ],
+    "minutes": [
+      5,
+      20
+    ],
+    "calls": [
+      20,
+      80
+    ]
+  },
+  "overview": {
+    "tokens": {
+      "value": null,
+      "previous": null,
+      "input": null,
+      "output": null,
+      "cache_read": null,
+      "cache_write": null
+    },
+    "api_cost_usd": {
+      "value": null,
+      "previous": null,
+      "included_share": null
+    },
+    "units": {
+      "value": null,
+      "previous": null
+    },
+    "sans_toi": {
+      "pct": null,
+      "numerateur": null,
+      "denominateur": null
+    },
+    "tokens_per_card": {
+      "value": null,
+      "cards": null
+    }
+  },
+  "series": {
+    "bucket": "day",
+    "models": [],
+    "points": [],
+    "note": "Détail horaire disponible depuis l’installation du plugin."
+  },
+  "models": [],
+  "levels": {
+    "matrix": [],
+    "flags": []
+  },
+  "levels_total": {
+    "simple": 0,
+    "moyenne": 0,
+    "complexe": 0
+  },
+  "projects": [],
+  "units": [],
+  "waiting": {
+    "open": [],
+    "blocked_cards": null,
+    "median_response_s": null,
+    "resolved_count": null,
+    "recorded_since": null
+  },
+  "errors": []
+}

@@ -75,7 +75,8 @@ Règles :
 - `levels_total` compte toutes les unités de chaque niveau avant la limite des 200 lignes, y compris les unités sans modèle ; une unité sans niveau ne figure dans aucun compte. `levels` reste la matrice niveau × modèle et ses alertes.
 - Le `project` d'une unité suit le dossier de sa session ou de ses parents. Un run Kanban sans session utilise le dossier de la carte ; sans dossier, « Sans dossier ».
 - `errors` liste en français les sources illisibles (ex. « KPIs Pilotage indisponibles »). Si la table de tarifs Hermes (`agent/usage_pricing.py`, tarifs publics des fournisseurs) ne se charge pas, `errors` contient « Tarifs Hermes indisponibles : équivalent API non calculé » et ce résumé ne remplace pas un résumé chiffré déjà en cache.
-- `warming: true` : le cache se remplit, les chiffres sont partiels ; l'interface le dit et recharge après 5 s.
+- `warming: true` indique qu'aucun résultat frais n'est disponible : au premier calcul les structures vides ne sont pas des chiffres ; un résultat périmé peut rester affiché. L'interface recharge après 5 s. Chaque période se calcule indépendamment, en parallèle des autres.
+- Chaque réponse `summary`, `activity`, `insights` et `routing` porte `failure`, `null` ou une phrase française décrivant l'échec du dernier calcul en arrière-plan. Cette phrase figure aussi dans `errors`, même lorsqu'un résultat plus ancien reste disponible. Elle disparaît après un calcul réussi ; une nouvelle tentative démarre au plus tôt 30 s après l'échec. `warming` reste vrai tant que le résultat est absent ou périmé.
 
 ## `GET insights?days=1|7|30|90`
 

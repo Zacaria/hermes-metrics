@@ -1,0 +1,31 @@
+{
+  "period": {
+    "days": 7,
+    "start": 1797298024.7562127,
+    "end": 1797902824.7562127
+  },
+  "generated_at": 1797902824.7562127,
+  "warming": true,
+  "errors": [],
+  "facts": {
+    "columns": [
+      "day",
+      "hour",
+      "model",
+      "project",
+      "input",
+      "output",
+      "cache_read",
+      "cache_write",
+      "cost",
+      "cost_cache_write",
+      "sessions"
+    ],
+    "models": [],
+    "projects": [],
+    "rows": []
+  },
+  "hours_note": "selon l'heure de début de session",
+  "tasks": [],
+  "pistes": []
+}

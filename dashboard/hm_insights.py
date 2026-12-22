@@ -187,18 +187,13 @@ def get_cached(days):
     root=summary.root_path(); key=(str(root),days); now=time.time()
     with LOCK:
         record=CACHE.get(key); stale=not record or now-record[0]>180
-        if stale and key not in WORKING:
-            WORKING.add(key)
-            def work():
-                try:
-                    value=calculate(days,root)
-                    with LOCK:
-                        old=CACHE.get(key)
-                        if not old or not value['errors'] or old[1].get('errors'):
-                            CACHE[key]=(time.time(),value)
-                finally:
-                    with LOCK: WORKING.discard(key)
-            threading.Thread(target=work,daemon=True,name='metrics-insights').start()
-    if record:
-        return dict(record[1],warming=stale)
-    return empty(days)
+    if stale:
+        def work():
+            value=calculate(days,root)
+            with LOCK:
+                old=CACHE.get(key)
+                if not old or not value['errors'] or old[1].get('errors'):
+                    CACHE[key]=(time.time(),value)
+        summary.refresh(WORKING, LOCK, 'insights', key, 'metrics-insights', work)
+    value = dict(record[1],warming=stale) if record else empty(days)
+    return summary.response(value, 'insights', key, LOCK)

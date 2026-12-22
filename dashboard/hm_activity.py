@@ -184,30 +184,20 @@ def get_cached(days):
                 cached = json.loads(row[1]); stale = time.time()-row[0] > 180
                 if 'api_calls' not in cached.get('columns', []) or 'project' not in cached.get('columns', []) or 'project' not in cached.get('previous_columns', []) or 'project' not in cached.get('cards', {}).get('columns', []):
                     cached = None; stale = True
-    except (sqlite3.Error, OSError, ValueError):
-        pass
+    except (sqlite3.Error, OSError, ValueError) as error:
+        if summary.cache_path(root).exists(): summary.log_cache_error(error)
     if stale:
-        with LOCK:
-            if key not in WORKING:
-                WORKING.add(key)
-                def work():
-                    try:
-                        value = calculate(days, root)
-                        with summary.cache(root) as c:
-                            c.execute('CREATE TABLE IF NOT EXISTS activities (days INTEGER PRIMARY KEY, ts REAL, data TEXT)')
-                            c.execute('BEGIN IMMEDIATE')
-                            current = c.execute('SELECT data FROM activities WHERE days=?', (days,)).fetchone()
-                            if current and value['errors']:
-                                old = json.loads(current[0])
-                                if not old.get('errors') and 'api_calls' in old.get('columns', []) and 'project' in old.get('columns', []) and 'project' in old.get('previous_columns', []) and 'project' in old.get('cards', {}).get('columns', []):
-                                    return
-                            c.execute('INSERT OR REPLACE INTO activities VALUES (?,?,?)', (days,time.time(),json.dumps(value)))
-                    except Exception:
-                        pass
-                    finally:
-                        with LOCK: WORKING.discard(key)
-                threading.Thread(target=work, daemon=True, name='metrics-activity').start()
-    if cached:
-        cached['warming'] = stale
-        return cached
-    return empty(days, root)
+        def work():
+            value = calculate(days, root)
+            with summary.cache(root) as c:
+                c.execute('CREATE TABLE IF NOT EXISTS activities (days INTEGER PRIMARY KEY, ts REAL, data TEXT)')
+                c.execute('BEGIN IMMEDIATE')
+                current = c.execute('SELECT data FROM activities WHERE days=?', (days,)).fetchone()
+                if current and value['errors']:
+                    old = json.loads(current[0])
+                    if not old.get('errors') and 'api_calls' in old.get('columns', []) and 'project' in old.get('columns', []) and 'project' in old.get('previous_columns', []) and 'project' in old.get('cards', {}).get('columns', []):
+                        return
+                c.execute('INSERT OR REPLACE INTO activities VALUES (?,?,?)', (days,time.time(),json.dumps(value)))
+        summary.refresh(WORKING, LOCK, 'activity', key, 'metrics-activity', work)
+    value = dict(cached, warming=stale) if cached else empty(days, root)
+    return summary.response(value, 'activity', key, LOCK)

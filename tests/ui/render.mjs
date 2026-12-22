@@ -7,7 +7,7 @@ export const fixture = name => JSON.parse(readFileSync(new URL(`tests/fixtures/$
 export const units = (() => { const a=fixture('activity'); return a.units.map(row => Object.fromEntries(a.columns.map((c,i)=>[c,row[i]]))); })();
 const files = {'/':'tests/ui/harness.html','/index.js':'dashboard/dist/index.js','/style.css':'dashboard/dist/style.css','/react.js':'/home/hermes/repos/havesomecode/node_modules/react/umd/react.development.js','/react-dom.js':'/home/hermes/repos/havesomecode/node_modules/react-dom/umd/react-dom.development.js'};
 export const browser = await chromium.launch({executablePath:'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
-export async function makePage({width=1280, routing='ok', desktop=false}={}) {
+export async function makePage({width=1280, routing='ok', desktop=false, cold=false}={}) {
   const page=await browser.newPage({viewport:{width,height:900},locale:'fr-FR'});
   page.setDefaultTimeout(5000);
   const errors=[]; page.on('pageerror', e=>errors.push(String(e)));
@@ -17,7 +17,11 @@ export async function makePage({width=1280, routing='ok', desktop=false}={}) {
       const name=path.split('/').pop();
       if(name==='routing' && routing==='404') return route.fulfill({status:404});
       if(!['summary','activity','insights','routing'].includes(name)) return route.fulfill({status:404});
-      const data=fixture(name); if(name==='routing' && routing==='missing') delete data.matrix;
+      const state=typeof cold==='object'?cold:{cold};
+      const data=fixture(state.cold && !state.ready ? 'cold-'+name : name);
+      if(state.stale) data.warming=true;
+      if(state.failure) {data.failure=state.failure;data.errors=[...(data.errors||[]),state.failure];}
+      if(name==='routing' && routing==='missing') delete data.matrix;
       return route.fulfill({json:data});
     }
     let file=files[path]; if(!file) return route.fulfill({status:404});
