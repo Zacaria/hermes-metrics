@@ -137,6 +137,8 @@ def test_default_board_and_other_boards_give_card_tasks(tmp_path):
     for status, start, end in [('completed', now - 100, now - 20), ('rate_limited', now - 300, now - 290),
                                ('reclaimed', now - 280, now - 270), ('crashed', now - 250, now - 200)]:
         insert(default, 'task_runs', task_id='t', profile='builder', status=status, outcome=status, started_at=start, ended_at=end)
+    # Closed by hand: a run of no duration that no agent worked on.
+    insert(default, 'task_runs', task_id='t', profile='builder', status='completed', outcome='completed', started_at=now - 150, ended_at=now - 150)
     other = make_board(tmp_path / 'kanban/boards/side/kanban.db')
     insert(other, 'tasks', id='u', title='Still going', workspace_path='/work/other')
     insert(other, 'task_runs', task_id='u', profile='builder', status='running', started_at=now - 50)
@@ -311,3 +313,14 @@ def test_readonly_connection_rejects_writes(tmp_path):
             db.execute('insert into t values(1)')
     with pytest.raises(sqlite3.ProgrammingError):
         db.execute('select 1')
+
+
+def test_the_period_starts_on_a_local_hour_so_that_both_payloads_add_up():
+    import datetime as dt
+    from zoneinfo import ZoneInfo
+    for name in ('UTC', 'Europe/Paris', 'Asia/Kolkata'):
+        now = 1797910484.46
+        start = summary.period_start(30, now, ZoneInfo(name))
+        assert 0 <= now - 30 * 86400 - start < 3600
+        local = dt.datetime.fromtimestamp(start, ZoneInfo(name))
+        assert (local.minute, local.second) == (0, 0), name

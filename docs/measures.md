@@ -9,7 +9,7 @@ The [API](api.md) describes the fields. This page explains the rules behind the 
 - A model without a known price is left out of the sums; its tokens still count.
 - Tokens include cache reads, which outweigh input and output on many models.
 - Cache reuse = cache reads / (input + cache writes + cache reads). Cache-write share = cache-write cost / total cost. Cost per million = total cost / all tokens × 1,000,000.
-- Usage is counted on the day its session started, in the Hermes time zone (`timezone` in `config.yaml`, else the system's).
+- Usage is counted on the day its session started, in the Hermes time zone (`timezone` in `config.yaml`, else the system's). A period starts on a full hour.
 - A missing value reads "not measured", never 0.
 
 ## Tasks and levels
@@ -18,7 +18,7 @@ The [API](api.md) describes the fields. This page explains the rules behind the 
 - Six-point rule: tool calls (15 and 60), active time (5 and 20 min) and model calls (20 and 80) give one point per threshold reached. 0–1 is simple, 2–4 medium, 5–6 hard. Tokens are excluded. The thresholds are plugin settings.
 - In a chat, pauses longer than ten minutes do not count as active time.
 - Scheduled (cron) sessions count in costs but are not listed as tasks.
-- A card run stopped by a quota limit or taken back by hand is not a task: the card runs again.
+- A card run stopped by a quota limit or taken back by hand is not a task: the card runs again. Neither is a card closed by hand without an agent.
 - When a session's messages cannot be read, it is shown as one task with all its tokens and cost, and the page says so.
 
 ## Savings

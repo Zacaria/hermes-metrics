@@ -168,10 +168,17 @@ def no_calls():
     return {'since': None, 'bucket_s': CALL_BUCKET_S, 'models': [], 'points': []}
 
 
+def period_start(days, now, tz):
+    """The usage facts are stored per local hour: starting on one keeps the totals of both payloads equal."""
+    start = now - days * 86400
+    return start - (start + dt.datetime.fromtimestamp(start, tz).utcoffset().total_seconds()) % 3600
+
+
 def empty(days, root):
     now = time.time()
-    return {'contract': CONTRACT, 'generated_at': now, 'warming': True, 'failure': None, 'errors': [], 'timezone': zone(root).key,
-            'period': {'days': days, 'start': now - days * 86400, 'end': now}, 'thresholds': thresholds(root),
+    tz = zone(root)
+    return {'contract': CONTRACT, 'generated_at': now, 'warming': True, 'failure': None, 'errors': [], 'timezone': tz.key,
+            'period': {'days': days, 'start': period_start(days, now, tz), 'end': now}, 'thresholds': thresholds(root),
             'overview': {'tokens': dict.fromkeys(('total',) + BUCKETS), 'cost_usd': None, 'tasks': None},
             'models': [], 'levels_total': dict.fromkeys(hm_core.LEVELS), 'projects': [],
             'task_columns': TASK_COLUMNS[:], 'tasks': [], 'calls': no_calls()}
@@ -429,6 +436,9 @@ def calculate(days, root=None):
             if (run['outcome'] or run['status']) in ('rate_limited', 'reclaimed'):
                 continue
             match = hm_core.link_kanban_session(dict(run, cwd=run['workspace_path']), by_profile.get(run['profile'], []))
+            # A card closed by hand leaves a run of no duration that no agent worked on.
+            if not match and run['ended_at'] is not None and run['ended_at'] - run['started_at'] < 5:
+                continue
             key = (str(match['_path']), match['id']) if match else None
             running = run['ended_at'] is None
             seconds = max(0, (now if running else run['ended_at']) - run['started_at'])

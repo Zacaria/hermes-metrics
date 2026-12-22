@@ -42,9 +42,9 @@ def add(total, amount):
 
 
 def empty(days, root=None):
-    now = time.time()
-    return {'contract': summary.CONTRACT, 'timezone': summary.zone(root or summary.root_path()).key,
-            'period': {'days': days, 'start': now - days * 86400, 'end': now}, 'generated_at': now,
+    now, tz = time.time(), summary.zone(root or summary.root_path())
+    return {'contract': summary.CONTRACT, 'timezone': tz.key,
+            'period': {'days': days, 'start': summary.period_start(days, now, tz), 'end': now}, 'generated_at': now,
             'warming': True, 'failure': None, 'errors': [],
             'facts': {'columns': COLUMNS[:], 'models': [], 'projects': [], 'rows': []}, 'sessions': [], 'leads': []}
 
