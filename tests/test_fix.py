@@ -23,10 +23,17 @@ def isolated_kanban(tmp_path, monkeypatch):
         pytest.skip('Hermes forbids Kanban writes here: run pytest with --basetemp outside the Hermes home')
 
 
+def send(key, root, days=7, board=None):
+    shown = hm_fix.preview(days, key, root)
+    return hm_fix.create(days, key, shown['preview'], board or shown['board'], root)
+
+
 def test_missing_board_is_unavailable_without_creating_database(tmp_path):
     assert hm_fix.state(tmp_path) is None
     with pytest.raises(hm_fix.Unavailable):
-        hm_fix.create(7, 'missing', tmp_path)
+        hm_fix.preview(7, 'missing', tmp_path)
+    with pytest.raises(hm_fix.Unavailable):
+        hm_fix.create(7, 'missing', 'x', 'default', tmp_path)
     assert not (tmp_path / 'kanban.db').exists()
 
 
@@ -39,11 +46,13 @@ def test_create_is_idempotent_and_guarded(tmp_path, monkeypatch):
     item = hm_fix.insights.lead(10, 'simple-on-expensive-model', 'A finding.', 'A suggestion.', {'model': 'acme-big', 'level': 'simple'}, 10)[1]
     monkeypatch.setattr(hm_fix.insights, 'get_cached', lambda days: {'leads': [item]})
     monkeypatch.setattr(hm_fix.summary, 'get_cached', lambda days: {'tasks': [], 'task_columns': []})
+    shown = hm_fix.preview(7, item['key'], tmp_path)
+    assert shown['assignee'] == 'builder' and shown['card'] is None
     with ThreadPoolExecutor(max_workers=8) as pool:
-        results = list(pool.map(lambda _: hm_fix.create(7, item['key'], tmp_path), range(8)))
+        results = list(pool.map(lambda _: hm_fix.create(7, item['key'], shown['preview'], 'default', tmp_path), range(8)))
     assert sum(r['created'] for r in results) == 1
     assert len({r['card_id'] for r in results}) == 1
-    assert hm_fix.create(30, item['key'], tmp_path)['created'] is False
+    assert send(item['key'], tmp_path, 30)['created'] is False
     assert hm_fix.state(tmp_path)['assignee'] == 'builder'
     with sqlite3.connect(tmp_path / 'kanban.db') as db:
         row = db.execute('select status,assignee,workspace_kind,project_id,model_override,provider_override,reasoning_effort,body from tasks').fetchone()
@@ -82,21 +91,59 @@ def test_other_boards_done_archived_and_bad_database(tmp_path, monkeypatch, capl
     monkeypatch.setattr(profiles, 'profile_exists', lambda name: False)
     item = sample(monkeypatch)
     monkeypatch.setenv('HERMES_KANBAN_BOARD', 'other')
-    first = hm_fix.create(7, item['key'], tmp_path)
+    first = send(item['key'], tmp_path)
     assert first['board'] == 'other' and first['created']
     with sqlite3.connect(other) as db:
         row = db.execute('select status,assignee,workspace_kind,project_id,model_override,provider_override,reasoning_effort from tasks').fetchone()
         assert row == ('ready', 'default', 'scratch', None, None, None, None)
         db.execute("update tasks set status='done'")
     monkeypatch.delenv('HERMES_KANBAN_BOARD')
-    assert hm_fix.create(30, item['key'], tmp_path) == dict(first, status='done', created=False)
+    assert send(item['key'], tmp_path, 30) == dict(first, status='done', created=False)
     assert not [r for r in caplog.records if r.levelname in ('ERROR', 'CRITICAL')]
     with sqlite3.connect(other) as db:
         db.execute("update tasks set status='archived'")
-    again = hm_fix.create(7, item['key'], tmp_path)
+    again = send(item['key'], tmp_path)
     assert again['board'] == 'default' and again['created'] and again['card_id'] != first['card_id']
     with sqlite3.connect(default) as db:
         assert db.execute('select count(*) from tasks').fetchone()[0] == 1
+
+
+def rows(path):
+    with sqlite3.connect(path) as db:
+        return db.execute('select title,body,assignee from tasks').fetchall()
+
+
+def test_preview_creates_nothing_and_the_card_is_the_text_shown(tmp_path, monkeypatch):
+    default, other = init_board(tmp_path), init_board(tmp_path, 'other')
+    (other.parent / 'board.json').write_text('{"name": "Other things"}')
+    item = sample(monkeypatch)
+    shown = hm_fix.preview(7, item['key'], tmp_path)
+    assert shown['board'] == 'default' and {'slug': 'other', 'name': 'Other things'} in shown['boards']
+    assert rows(default) == rows(other) == []
+    for board in ('missing', '../other', '_archived', ''):
+        with pytest.raises(hm_fix.UnknownBoard):
+            hm_fix.create(7, item['key'], shown['preview'], board, tmp_path)
+    with pytest.raises(hm_fix.Expired):
+        hm_fix.create(30, item['key'], shown['preview'], 'other', tmp_path)
+    with pytest.raises(hm_fix.Expired):
+        hm_fix.create(7, item['key'], 'unknown', 'other', tmp_path)
+    assert rows(default) == rows(other) == []
+    # Fresher numbers do not change what was reviewed.
+    monkeypatch.setattr(hm_fix, '_body', lambda *a: 'something else')
+    assert hm_fix.create(7, item['key'], shown['preview'], 'other', tmp_path)['board'] == 'other'
+    assert rows(default) == [] and rows(other) == [(shown['title'], shown['body'], shown['assignee'])]
+    assert hm_fix.preview(7, item['key'], tmp_path)['card']['board'] == 'other'
+
+
+def test_old_previews_are_dropped(tmp_path, monkeypatch):
+    init_board(tmp_path)
+    item = sample(monkeypatch)
+    first = hm_fix.preview(7, item['key'], tmp_path)
+    for _ in range(hm_fix.MAX_PREVIEWS):
+        hm_fix.preview(7, item['key'], tmp_path)
+    assert len(hm_fix.PREVIEWS) == hm_fix.MAX_PREVIEWS
+    with pytest.raises(hm_fix.Expired):
+        hm_fix.create(7, item['key'], first['preview'], 'default', tmp_path)
 
 
 def test_root_boundary_and_pinned_db(tmp_path, monkeypatch):
@@ -108,10 +155,10 @@ def test_root_boundary_and_pinned_db(tmp_path, monkeypatch):
     monkeypatch.setenv('HERMES_KANBAN_HOME', str(tmp_path / 'elsewhere'))
     assert hm_fix.state(tmp_path) is None
     with pytest.raises(hm_fix.Unavailable):
-        hm_fix.create(7, item['key'], tmp_path)
+        send(item['key'], tmp_path)
     monkeypatch.setenv('HERMES_KANBAN_HOME', str(tmp_path))
     monkeypatch.setenv('HERMES_KANBAN_DB', str(pinned))
-    assert hm_fix.create(7, item['key'], tmp_path)['created']
+    assert send(item['key'], tmp_path)['created']
     with sqlite3.connect(pinned) as db:
         assert db.execute("select name from sqlite_master where type='table'").fetchall() == [('sentinel',)]
     assert default.exists()
@@ -157,18 +204,25 @@ def test_fix_api_and_cache(tmp_path, monkeypatch):
     app = FastAPI()
     app.include_router(plugin_api.router)
     with TestClient(app) as client:
-        first = client.post('/fix', json={'days': 7, 'key': item['key']})
+        body = {'days': 7, 'key': item['key']}
+        shown = client.post('/fix/preview', json=body).json()
+        assert client.post('/fix', json=body).status_code == 422
+        assert client.post('/fix', json=dict(body, preview='old', board='default')).status_code == 409
+        assert client.post('/fix', json=dict(body, preview=shown['preview'], board='nope')).status_code == 422
+        send_body = dict(body, preview=shown['preview'], board=shown['board'])
+        first = client.post('/fix', json=send_body)
         assert first.status_code == 200 and first.json()['created']
-        second = client.post('/fix', json={'days': 30, 'key': item['key']})
+        second = client.post('/fix', json=send_body)
         assert second.status_code == 200 and not second.json()['created']
-        assert client.post('/fix', json={'days': 7, 'key': 'missing'}).status_code == 404
-        assert client.post('/fix', json={'days': 5, 'key': item['key']}).status_code == 422
-        assert client.post('/fix', json={'days': 7, 'key': 'a' * 301}).status_code == 422
+        assert client.post('/fix/preview', json={'days': 7, 'key': 'missing'}).status_code == 404
+        assert client.post('/fix/preview', json={'days': 5, 'key': item['key']}).status_code == 422
+        assert client.post('/fix/preview', json={'days': 7, 'key': 'a' * 301}).status_code == 422
         # Insights injects live state into a copy, not the cached object.
         cached = {'leads': [item], 'warming': True}
         monkeypatch.setattr(plugin_api.insights, 'get_cached', lambda days: cached)
         assert client.get('/insights').json()['fix']['cards'][item['key']]['card_id'] == first.json()['card_id']
         assert 'fix' not in cached
         monkeypatch.setenv('HERMES_KANBAN_HOME', str(tmp_path / 'missing'))
-        assert client.post('/fix', json={'days': 7, 'key': item['key']}).status_code == 503
+        assert client.post('/fix/preview', json=body).status_code == 503
+        assert client.post('/fix', json=send_body).status_code == 503
 

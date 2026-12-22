@@ -43,23 +43,40 @@ def get_insights(days: int = 7):
     return JSONResponse(result)
 
 
-class FixRequest(BaseModel):
+class PreviewRequest(BaseModel):
     days: int
     key: str = Field(max_length=300)
 
 
-@router.post('/fix')
-def post_fix(request: FixRequest):
-    days = period(request.days)
+class FixRequest(PreviewRequest):
+    preview: str = Field(max_length=64)
+    board: str = Field(max_length=100)
+
+
+def _fix(call, *args):
     try:
-        return fix.create(days, request.key, aggregation.root_path())
+        return call(*args, aggregation.root_path())
     except fix.NotFound:
         raise HTTPException(status_code=404, detail='Finding not found')
+    except fix.Expired:
+        raise HTTPException(status_code=409, detail='Preview expired')
+    except fix.UnknownBoard:
+        raise HTTPException(status_code=422, detail='Unknown board')
     except fix.Unavailable:
         raise HTTPException(status_code=503, detail='Kanban unavailable')
     except Exception:
-        fix.logger.exception('hermes-metrics: cannot create investigation card')
+        fix.logger.exception('hermes-metrics: cannot prepare or create the investigation card')
         raise HTTPException(status_code=503, detail='Kanban unavailable')
+
+
+@router.post('/fix/preview')
+def post_fix_preview(request: PreviewRequest):
+    return _fix(fix.preview, period(request.days), request.key)
+
+
+@router.post('/fix')
+def post_fix(request: FixRequest):
+    return _fix(fix.create, period(request.days), request.key, request.preview, request.board)
 
 
 @router.get('/health')

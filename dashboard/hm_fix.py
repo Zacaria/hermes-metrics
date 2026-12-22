@@ -4,6 +4,7 @@ import contextlib
 import datetime as dt
 import logging
 import re
+import secrets
 import sqlite3
 import threading
 from pathlib import Path
@@ -17,6 +18,8 @@ except ImportError:
 
 logger = logging.getLogger(__name__)
 LOCK = threading.Lock()
+PREVIEWS = collections.OrderedDict()  # preview id -> exact card shown, so that the card sent is the card read
+MAX_PREVIEWS = 32
 TITLES = {
     'simple-on-expensive-model': 'Find why simple tasks run on {model} and propose a setting',
     'cache-writes': 'Find why {model} spends so much saving context to the cache',
@@ -35,20 +38,36 @@ class NotFound(Exception):
     pass
 
 
+class Expired(Exception):
+    pass
+
+
+class UnknownBoard(Exception):
+    pass
+
+
+def _board_path(root, board):
+    # Never accept a path-like board name, even if an upstream implementation changes.
+    if not board or board in ('.', '..') or Path(board).name != board:
+        return None
+    path = root / 'kanban.db' if board == 'default' else root / 'kanban' / 'boards' / board / 'kanban.db'
+    return path if path.is_file() and path.resolve().is_relative_to(root) else None
+
+
 def _target(root):
+    """Kanban module, current board, usable boards and assignee; None without a Kanban in this root."""
     from hermes_cli import kanban_db as kb
     from hermes_cli import profiles
     root = Path(root).resolve()
     if Path(kb.kanban_home()).resolve() != root:
         return None
-    board = kb.get_current_board()
-    # Never accept a path-like board name, even if an upstream implementation changes.
-    if not board or board in ('.', '..') or Path(board).name != board:
+    boards = [{'slug': b['slug'], 'name': b.get('name') or b['slug']}
+              for b in kb.list_boards(include_archived=False) if _board_path(root, b['slug'])]
+    if not boards:
         return None
-    path = root / 'kanban.db' if board == 'default' else root / 'kanban' / 'boards' / board / 'kanban.db'
-    if not path.is_file() or not path.resolve().is_relative_to(root):
-        return None
-    return kb, board, path, 'builder' if profiles.profile_exists('builder') else 'default'
+    slugs = [b['slug'] for b in boards]
+    current = kb.get_current_board()
+    return kb, current if current in slugs else slugs[0], boards, 'builder' if profiles.profile_exists('builder') else 'default'
 
 
 def _cards(root):
@@ -109,7 +128,7 @@ def _body(days, item, tasks, root):
         counts = []
         for profile, group in sorted(grouped.items()):
             cost = summary.total_cost(t.get('cost_usd') for t in group)
-            counts.append(f"- {profile}: {len(group)} tasks, {insights.money(cost) if cost is not None else 'cost not measured'}")
+            counts.append(f"- {profile}: {len(group)} task{'s' * (len(group) != 1)}, {insights.money(cost) if cost is not None else 'cost not measured'}")
         lines.append('**Where they come from:**\n\n' + '\n'.join(counts))
         examples = []
         for task in sorted(matches, key=lambda x: x.get('cost_usd') or 0, reverse=True)[:5]:
@@ -126,26 +145,44 @@ def _body(days, item, tasks, root):
     return '\n\n'.join(lines)
 
 
-def create(days, key, root):
+def preview(days, key, root):
+    """The card as it would be sent. Creates nothing."""
+    available = state(root)
+    target = available and _target(root)
+    if not target:
+        raise Unavailable()
+    item = next((x for x in insights.get_cached(days)['leads'] if x.get('key') == key), None)
+    if item is None:
+        raise NotFound()
+    _, board, boards, assignee = target
+    card = {'title': TITLES[item['id']].format(**item['filter']), 'assignee': assignee,
+            'body': _body(days, item, summary.get_cached(days), root)}
+    token = secrets.token_urlsafe(12)
+    with LOCK:
+        PREVIEWS[token] = (days, key, card)
+        while len(PREVIEWS) > MAX_PREVIEWS:
+            PREVIEWS.popitem(last=False)
+    return dict(card, preview=token, board=board, boards=boards, card=available['cards'].get(key))
+
+
+def create(days, key, token, board, root):
     with LOCK:
         available = state(root)
-        if available is None:
+        target = available and _target(root)
+        if not target:
             raise Unavailable()
         if key in available['cards']:
             return dict(available['cards'][key], created=False)
-        result = insights.get_cached(days)
-        item = next((x for x in result['leads'] if x.get('key') == key), None)
-        if item is None:
-            raise NotFound()
-        target = _target(root)
-        if target is None:
-            raise Unavailable()
-        kb, board, path, assignee = target
-        title = TITLES[item['id']].format(**item['filter'])
-        tasks = summary.get_cached(days)
+        kb, _, boards, _ = target
+        if board not in [b['slug'] for b in boards]:
+            raise UnknownBoard()
+        shown = PREVIEWS.get(token)
+        if shown is None or shown[:2] != (days, key):
+            raise Expired()
         from hermes_cli.kanban_db_connect import connect_closing
-        with connect_closing(db_path=path, board=board) as conn:
-            card_id = kb.create_task(conn, title=title, body=_body(days, item, tasks, root), assignee=assignee,
-                                     created_by='usage', workspace_kind='scratch', idempotency_key='usage-fix:' + key, board=board)
+        with connect_closing(db_path=_board_path(Path(root).resolve(), board), board=board) as conn:
+            card_id = kb.create_task(conn, **shown[2], created_by='usage', workspace_kind='scratch',
+                                     idempotency_key='usage-fix:' + key, board=board)
             row = conn.execute('SELECT status FROM tasks WHERE id=?', (card_id,)).fetchone()
+        PREVIEWS.pop(token)
         return {'board': board, 'card_id': card_id, 'status': row['status'], 'created': True}

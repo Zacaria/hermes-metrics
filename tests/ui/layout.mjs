@@ -40,7 +40,7 @@ await run([...[1280,390].map(width=>[`desktop bundle: layout and actions at ${wi
     for(const direction of ['ascending','descending']){
       await header.click();
       assert.equal(await header.locator('xpath=..').getAttribute('aria-sort'),direction);
-      const groups=await page.locator('.hm-task-group').evaluateAll(nodes=>nodes.map(n=>[...n.querySelectorAll('.hm-task-label')].map(e=>e.getAttribute('title'))));
+      const groups=await page.locator('.hm-task-group').evaluateAll(nodes=>nodes.map(n=>[...n.querySelectorAll('.hm-task-label')].map(e=>e.getAttribute('data-tip'))));
       for(const titles of groups){const sorted=[...titles].sort((a,b)=>a.localeCompare(b,'en',{sensitivity:'base',numeric:true})*(direction==='ascending'?1:-1));assert.deepEqual(titles,sorted);}
     }
   } finally {await page.close();}

@@ -19,6 +19,11 @@ export async function makePage({width=1280, desktop=false, server={}, thrown=nul
     if(path.startsWith('/api/plugins/hermes-metrics/')) {
       const name=path.split('/').pop();
       requests.push(name);
+      if(path.endsWith('/fix/preview')) {
+        const body=route.request().postDataJSON(); server.previews=(server.previews||0)+1; server.previewed=body;
+        if(server.previewStatus) return route.fulfill({status:server.previewStatus,json:{detail:'error'}});
+        return route.fulfill({json:{preview:'shown-'+server.previews,title:'Usage: a fictional title',body:server.body||'First line\n\n<b>Second</b> line',assignee:'builder',board:'fictional',boards:[{slug:'default',name:'Default'},{slug:'fictional',name:'Fictional'},{slug:'side',name:'Side projects'}],card:null}});
+      }
       if(name==='fix') { const req=route.request(); server.posts ||= []; server.posts.push({method:req.method(),body:req.postDataJSON()}); if(server.fixDelay) await new Promise(resolve=>setTimeout(resolve,server.fixDelay)); if(server.fixStatus) return route.fulfill({status:server.fixStatus,json:{detail:'error'}}); return route.fulfill({json:{board:'fictional',card_id:'card-1',status:'ready',created:true}}); }
       if(server.delay) await new Promise(resolve=>setTimeout(resolve,server.delay));
       const status=['summary','insights'].includes(name) ? server.status?.[name] : 404;

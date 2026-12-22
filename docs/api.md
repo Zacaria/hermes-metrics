@@ -33,13 +33,19 @@ Task columns: `kind` (`card`, `subagent`, `chat`), `profile`, `title`, `model`, 
 
 Up to five leads are returned: positive `gain_usd` values first in descending order, followed by unquantified observations ordered by money at stake. `gain_usd: null` is not a saving estimate. Lead ids: `simple-on-expensive-model`, `cache-writes`, `cache-reuse`, `cost-per-million`, `dominant-project`, `subagents`.
 
+## `POST fix/preview`
+
+Send JSON `{"days": 7, "key": "finding-key"}`. Creates nothing. Returns the exact card (`title`, `body`, `assignee`), a one-use `preview` id, `boards[]` (`slug`, `name`), the current `board`, and `card` when one already exists for the finding. The server keeps the last 32 previews in memory.
+
 ## `POST fix`
 
-Send JSON `{"days": 7, "key": "finding-key"}`. Returns `board`, `card_id`, `status`, and `created`. The server finds the current lead itself and reuses a non-archived card for the same key across boards and periods. A new card goes to Hermes's current board, assigned to `builder` if available, otherwise `default`, with no pinned model; it asks before changing routing, models or configuration. Invalid days or a key over 300 characters returns 422; a missing finding returns 404; unavailable Kanban returns 503. It never creates a board database.
+Send JSON `{"days": 7, "key": "finding-key", "preview": "id", "board": "slug"}`. Creates the card that was previewed, word for word, on the chosen board. Returns `board`, `card_id`, `status`, and `created`; a non-archived card for the same key is reused across boards and periods. The card is assigned to `builder` if available, otherwise `default`, with no pinned model; it asks before changing routing, models or configuration.
+
+Errors for both: 404 missing finding, 409 unknown or expired preview, 422 invalid days, key over 300 characters or unknown board, 503 unavailable Kanban. Neither creates a board database.
 
 ## `GET health`
 
-`{"ok": true, "version": "0.11.0"}`
+`{"ok": true, "version": "0.11.1"}`
 
 ## Files
 

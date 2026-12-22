@@ -32,7 +32,7 @@ At most five leads: positive estimated savings first, ordered by estimated gain;
 5. Cost per million tokens: up at least 20% over the last third of the period (7 days or more).
 6. Sub-agents: sessions where they cost more than the main agent, from 10% of the cost.
 
-Leads are signals, not guaranteed savings: a cheaper model can give a weaker result. Fix me creates an investigation card, not a configuration change. It reuses any non-archived card for the same finding across boards and periods; archive it to ask again.
+Leads are signals, not guaranteed savings: a cheaper model can give a weaker result. Fix me shows an investigation card and creates it only when you send it; it never changes the configuration. It reuses any non-archived card for the same finding across boards and periods; archive it to ask again.
 
 Regression coverage: `pytest -q tests/test_insights.py` exercises ranking and rule calculations with fictional usage. `node tests/ui/savings.mjs` exercises the web and generated desktop views, counts, empty state and entry timing; `node tests/ui/task-selection.mjs` checks task navigation using synthetic fixtures. These tests do not exercise an installed plugin.
 

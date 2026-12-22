@@ -7,7 +7,7 @@
 **Know where every token goes, and what it costs.**
 Tokens and API-equivalent cost per model, project, day and task, inside [Hermes Agent](https://hermes-agent.nousresearch.com/docs).
 
-![version](https://img.shields.io/badge/version-0.11.0-ffe6cb?labelColor=041c1c)
+![version](https://img.shields.io/badge/version-0.11.1-ffe6cb?labelColor=041c1c)
 ![Hermes plugin](https://img.shields.io/badge/Hermes-plugin-ffe6cb?labelColor=041c1c)
 ![licence](https://img.shields.io/badge/licence-MIT-ffe6cb?labelColor=041c1c)
 
@@ -45,7 +45,7 @@ The **Calendar** shows a year at a glance, one square per day. Click a day to se
 
 ### Find what to change first
 
-**Savings** shows up to five leads, with estimated savings first and observations under **Worth checking**. The count includes only quantified savings. Each lead opens its tasks. When Kanban is available, **Fix me** creates one investigation card per finding on Hermes's current board, assigned to `builder` if available, otherwise `default`, with no pinned model. The card asks before changing routing, models or configuration; it never changes them itself. Archive the card to ask again; the button is hidden without Kanban.
+**Savings** shows up to five leads, with estimated savings first and observations under **Worth checking**. The count includes only quantified savings. Each lead opens its tasks. When Kanban is available, **Fix me** first shows the card: title, assignee, exact text, and the board to send it to (your last choice, otherwise Hermes's current board). Nothing is created before **Send**. There is one investigation card per finding, assigned to `builder` if available, otherwise `default`, with no pinned model. The card asks before changing routing, models or configuration; it never changes them itself. Archive the card to ask again; the button is hidden without Kanban.
 
 <img src="docs/img/feature-savings.png" alt="Ranked savings leads" width="100%">
 
