@@ -74,10 +74,11 @@ def test_http_validation_health_and_removed_routes(client):
 def test_remount_reloads_local_aggregation(tmp_path, monkeypatch):
     (tmp_path / 'plugin_api.py').write_text((ROOT / 'dashboard/plugin_api.py').read_text())
     helpers = [tmp_path / 'hm_summary.py', tmp_path / 'hm_insights.py']
+    (tmp_path / 'hm_fix.py').write_text('def state(root): return None\n')
 
     def write(revision):
         for helper in helpers:
-            helper.write_text(f"def get_cached(days): return {{'revision': '{revision}'}}\n")
+            helper.write_text(f"def get_cached(days): return {{'revision': '{revision}'}}\ndef root_path(): return None\n")
 
     def mount():
         spec = importlib.util.spec_from_file_location('hermes_dashboard_plugin_hermes-metrics_test', tmp_path / 'plugin_api.py')
@@ -86,7 +87,7 @@ def test_remount_reloads_local_aggregation(tmp_path, monkeypatch):
         return module
 
     monkeypatch.syspath_prepend(str(tmp_path))
-    previous = {name: sys.modules.pop(name, None) for name in ('hm_summary', 'hm_insights')}
+    previous = {name: sys.modules.pop(name, None) for name in ('hm_summary', 'hm_insights', 'hm_fix')}
     try:
         for revision in ('first', 'second version'):
             write(revision)

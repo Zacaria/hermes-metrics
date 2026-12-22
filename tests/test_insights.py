@@ -85,13 +85,19 @@ def test_cache_project_and_subagent_leads(tmp_path):
     spend(state, 'child', 'acme-big', 90, parent='root', source='subagent', input=20_000_000)
     found = leads(insights.calculate(1, tmp_path))
     assert found['cache-writes']['filter'] == {'model': 'acme-big'}
-    assert found['cache-writes']['text'] == 'Cache writes cost $100, 32% of the total; acme-big spends the most on them'
-    assert found['cache-reuse']['text'] == 'acme-big reads only 0% of its context from the cache'
-    assert found['dominant-project'] == {'id': 'dominant-project', 'text': 'atelier: 100% of the cost ($310)', 'gain_usd': None,
-                                         'action': 'Check the most expensive tasks of this project.', 'filter': {'project': 'atelier'}}
+    assert found['cache-writes']['text'] == 'Saving context to the cache cost $100, 32% of the total. acme-big spends the most on it.'
+    assert found['cache-reuse']['text'] == 'acme-big re-reads only 0% of its context from the cache; the rest costs more.'
+    assert found['dominant-project'] == {'id': 'dominant-project', 'key': 'dominant-project:atelier', 'text': 'atelier takes 100% of the cost: $310.', 'gain_usd': None,
+                                         'action': 'Open its most expensive tasks first: this is where a change saves the most.', 'filter': {'project': 'atelier'}}
     assert found['subagents']['filter'] == {'kind': 'subagent'}
-    assert found['subagents']['text'] == '1 session spends more on sub-agents than on the main agent: $200 in sub-agents'
+    assert found['subagents']['text'] == '1 session spent more on sub-agents than on the main agent: $200 in sub-agents.'
     assert 'cost-per-million' not in found
+
+
+def test_lead_key_is_stable_across_figures_and_filter_insertion_order():
+    first = insights.lead(1, 'simple-on-expensive-model', 'a', 'b', {'model': 'acme-big', 'level': 'simple'})[1]
+    second = insights.lead(9, 'simple-on-expensive-model', 'c', 'd', {'level': 'simple', 'model': 'acme-big'})[1]
+    assert first['key'] == second['key'] == 'simple-on-expensive-model:acme-big:simple'
 
 
 def test_no_lead_without_a_reason(tmp_path):
@@ -106,7 +112,7 @@ def test_cost_per_million_rise(tmp_path):
     add_session(state, 'early', time.time() - 6 * 86400, usage={'model': 'tiered', 'input_tokens': 1_000_000})
     add_session(state, 'late', time.time() - 100, usage={'model': 'tiered', 'output_tokens': 1_000_000})
     found = leads(insights.calculate(7, tmp_path))
-    assert found['cost-per-million']['text'] == 'tiered: cost per million tokens up 100% over the last third of the period'
+    assert found['cost-per-million']['text'] == 'tiered costs 100% more per million tokens over the last third of the period.'
     assert 'cost-per-million' not in leads(insights.calculate(1, tmp_path))
 
 
@@ -122,8 +128,8 @@ def test_simple_tasks_lead_comes_from_the_summary_at_response_time(tmp_path):
                                                row('acme-big', 'hard', 500), row('acme-mid', 'simple', None)]}
     found = next(x for x in insights.present(value, tasks)['leads'] if x['id'] == 'simple-on-expensive-model')
     # acme-mid is the most expensive model of the family at 60% of the cost or less (acme-close is 80%).
-    assert found == {'id': 'simple-on-expensive-model', 'gain_usd': 20, 'filter': {'model': 'acme-big', 'level': 'simple'},
-                     'text': '2 simple tasks on acme-big cost $40.00; on acme-mid, about $20.00', 'action': 'Try acme-mid for simple tasks.'}
+    assert found == {'id': 'simple-on-expensive-model', 'key': 'simple-on-expensive-model:acme-big:simple', 'gain_usd': 20, 'filter': {'model': 'acme-big', 'level': 'simple'},
+                     'text': '2 simple tasks ran on acme-big and cost $40.00.', 'action': 'Run this kind of task on acme-mid: the same work would cost about $20.00.'}
     cheap = {'task_columns': columns, 'tasks': [row('acme-big', 'simple', 1.5)]}
     assert not any(x['id'] == 'simple-on-expensive-model' for x in insights.present(value, cheap)['leads'])
 
@@ -150,7 +156,7 @@ def test_cache_write_is_an_observation_not_an_unsupported_reduction(tmp_path):
     spend(state, 'root', 'acme-big', cache_write=1_000_000)
     item = leads(insights.calculate(1, tmp_path))['cache-writes']
     assert item['gain_usd'] is None
-    assert item['action'] == 'Check this model’s cache-write usage.'
+    assert item['action'] == 'Look for sessions restarted often or left idle until their cache expired: each one pays to save its context again.'
 
 
 def test_cold_start_keeps_the_simple_tasks_lead(tmp_path):

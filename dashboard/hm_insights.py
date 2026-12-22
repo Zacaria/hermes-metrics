@@ -99,7 +99,9 @@ def session_list(sessions, spent, project_of):
 
 
 def lead(impact, id, text, action, filter, gain=None):
-    return impact, {'id': id, 'text': text, 'action': action, 'gain_usd': gain, 'filter': filter}
+    order = {'model': 0, 'project': 1, 'level': 2, 'kind': 3}
+    key = ':'.join([id] + [str(filter[k]) for k in sorted(filter, key=lambda k: (order.get(k, 4), k))])
+    return impact, {'id': id, 'key': key, 'text': text, 'action': action, 'gain_usd': gain, 'filter': filter}
 
 
 def find_leads(days, start, now, models, projects, sessions):
@@ -112,8 +114,8 @@ def find_leads(days, start, now, models, projects, sessions):
     if writes and writes / total >= .2:
         top = max(models, key=lambda name: models[name]['write'] or 0)
         found.append(lead(writes, 'cache-writes',
-                          f'Cache writes cost {money(writes)}, {percent(writes / total)} of the total; {top} spends the most on them',
-                          'Check this model’s cache-write usage.', {'model': top}))
+                          f'Saving context to the cache cost {money(writes)}, {percent(writes / total)} of the total. {top} spends the most on it.',
+                          'Look for sessions restarted often or left idle until their cache expired: each one pays to save its context again.', {'model': top}))
     for name, m in models.items():
         cost = m['cost']
         if cost is None:
@@ -121,8 +123,8 @@ def find_leads(days, start, now, models, projects, sessions):
         context = m['tokens']['input'] + m['tokens']['cache_read'] + m['tokens']['cache_write']
         reuse = m['tokens']['cache_read'] / context if context else None
         if cost / total >= .05 and reuse is not None and reuse < .9:
-            found.append(lead(cost * (.9 - reuse), 'cache-reuse', f'{name} reads only {percent(reuse)} of its context from the cache',
-                              'Reuse more of the context already in the cache.', {'model': name}))
+            found.append(lead(cost * (.9 - reuse), 'cache-reuse', f'{name} re-reads only {percent(reuse)} of its context from the cache; the rest costs more.',
+                              'Keep related work in the same session, and avoid long pauses or changes at the start of the prompt.', {'model': name}))
         if days >= 7:
             cut = start + (now - start) * 2 / 3
             priced = [(day, tokens, spent) for day, (tokens, spent) in m['daily'].items() if tokens and spent is not None]
@@ -133,21 +135,20 @@ def find_leads(days, start, now, models, projects, sessions):
                 last = sum(d[2] for d in late) / tokens
                 if first and last / first >= 1.2:
                     found.append(lead((last - first) * tokens, 'cost-per-million',
-                                      f'{name}: cost per million tokens up {percent(last / first - 1)} over the last third of the period',
-                                      'Check which tasks raised the cost per million.', {'model': name}))
+                                      f'{name} costs {percent(last / first - 1)} more per million tokens over the last third of the period.',
+                                      'Open its recent tasks, most expensive first, to find which ones raised the price.', {'model': name}))
     if projects:
         name, cost = max(projects.items(), key=lambda p: p[1] or 0)
         if cost is not None and cost / total >= .3:
-            found.append(lead(cost, 'dominant-project', f'{name}: {percent(cost / total)} of the cost ({money(cost)})',
-                              'Check the most expensive tasks of this project.', {'project': name}))
+            found.append(lead(cost, 'dominant-project', f'{name} takes {percent(cost / total)} of the cost: {money(cost)}.',
+                              'Open its most expensive tasks first: this is where a change saves the most.', {'project': name}))
     heavy = [s for s in sessions if s['subagents_cost_usd'] is not None and s['own_cost_usd'] is not None
              and s['subagents_cost_usd'] > s['own_cost_usd']]
     below = sum(s['subagents_cost_usd'] for s in heavy)
     if below / total >= .1:
-        spend = 'spends' if len(heavy) == 1 else 'spend'
         found.append(lead(below, 'subagents',
-                          f"{plural(len(heavy), 'session')} {spend} more on sub-agents than on the main agent: {money(below)} in sub-agents",
-                          'Check what sub-agents cost before starting them.', {'kind': 'subagent'}))
+                          f"{plural(len(heavy), 'session')} spent more on sub-agents than on the main agent: {money(below)} in sub-agents.",
+                          'Check whether these sub-agents needed that model, or were needed at all.', {'kind': 'subagent'}))
     return found
 
 
@@ -255,8 +256,8 @@ def present(value, tasks):
         saving = cost * (1 - ratio)
         if saving >= 1:
             found.append(lead(saving, 'simple-on-expensive-model',
-                              f"{plural(count, 'simple task')} on {model} cost {money(cost)}; on {other}, about {money(cost - saving)}",
-                              f'Try {other} for simple tasks.', {'model': model, 'level': 'simple'}, round(saving, 2)))
+                              f"{plural(count, 'simple task')} ran on {model} and cost {money(cost)}.",
+                              f'Run this kind of task on {other}: the same work would cost about {money(cost - saving)}.', {'model': model, 'level': 'simple'}, round(saving, 2)))
     def rank(entry):
         impact, item = entry
         gain = item['gain_usd']

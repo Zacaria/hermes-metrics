@@ -28,13 +28,18 @@ Task columns: `kind` (`card`, `subagent`, `chat`), `profile`, `title`, `model`, 
 | `contract`, `timezone`, `period`, `generated_at`, `warming`, `failure`, `errors` | as above |
 | `facts` | 370 days of usage per day, hour, model and project: `columns`, `models`, `projects`, `rows` (model and project are indexes) |
 | `sessions[]` | Only sessions that started sub-agents: `session_id`, `title`, `profile`, `source`, `model`, `project`, `started_at`, `own_cost_usd`, `subagents_cost_usd`, `subagents`, `total_cost_usd`, `tokens` |
-| `leads[]` | `id`, `text`, `action`, `gain_usd`, `filter` (any of `model`, `project`, `level`, `kind`) |
+| `leads[]` | `id`, stable `key` (id and sorted filter values), `text`, `action`, `gain_usd`, `filter` (any of `model`, `project`, `level`, `kind`) |
+| `fix` | `null` when unavailable, otherwise `assignee` and `cards` keyed by finding key, with `board`, `card_id`, `status`; computed on every request |
 
 Up to five leads are returned: positive `gain_usd` values first in descending order, followed by unquantified observations ordered by money at stake. `gain_usd: null` is not a saving estimate. Lead ids: `simple-on-expensive-model`, `cache-writes`, `cache-reuse`, `cost-per-million`, `dominant-project`, `subagents`.
 
+## `POST fix`
+
+Send JSON `{"days": 7, "key": "finding-key"}`. Returns `board`, `card_id`, `status`, and `created`. The server finds the current lead itself and reuses a non-archived card for the same key across boards and periods. A new card goes to Hermes's current board, assigned to `builder` if available, otherwise `default`, with no pinned model; it asks before changing routing, models or configuration. Invalid days or a key over 300 characters returns 422; a missing finding returns 404; unavailable Kanban returns 503. It never creates a board database.
+
 ## `GET health`
 
-`{"ok": true, "version": "0.10.4"}`
+`{"ok": true, "version": "0.11.0"}`
 
 ## Files
 

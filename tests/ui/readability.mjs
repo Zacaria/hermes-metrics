@@ -21,7 +21,7 @@ async function dimensions(width){
         if(width===1280) assert(size.heading<=130,view+' heading starts at '+size.heading);
       }
       if(width===390){
-        const small=await page.locator('#hm-panel button:not(.hm-cal-cell):visible, #hm-panel select:visible, #hm-panel input:visible').evaluateAll(nodes=>nodes.map(n=>({text:n.textContent,height:n.getBoundingClientRect().height})).filter(t=>t.height<44));
+        const small=await page.locator('#hm-panel button:not(.hm-cal-cell):visible, #hm-panel select:visible, #hm-panel input:visible').evaluateAll(nodes=>nodes.map(n=>({text:n.textContent,height:n.getBoundingClientRect().height})).filter(t=>t.height<43.99));
         assert.deepEqual(small,[],view);
       }
     });

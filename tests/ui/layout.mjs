@@ -25,7 +25,7 @@ await run([...[1280,390].map(width=>[`desktop bundle: layout and actions at ${wi
       const text=title.nodeType===Node.ELEMENT_NODE && title.classList.contains('hm-task-label')?title.getBoundingClientRect():range.getBoundingClientRect(), action=button.getBoundingClientRect();
       return {sameCell:button.closest('td')===cell, titleWidth:text.width, titleHeight:text.height, buttonWidth:action.width, titleRight:text.right, buttonLeft:action.left, overlap:Math.min(text.bottom,action.bottom)-Math.max(text.top,action.top)};
     });
-    assert.ok(geometry.sameCell && geometry.titleWidth>0 && geometry.buttonWidth>0 && geometry.titleRight<=geometry.buttonLeft+1 && geometry.overlap>0,JSON.stringify(geometry));
+    assert.ok(!geometry.sameCell && geometry.titleWidth>0 && geometry.buttonWidth>0 && geometry.titleRight<=geometry.buttonLeft+1 && geometry.overlap>0,JSON.stringify(geometry));
     await session.click(); assert.ok(await page.evaluate(()=>window.openedSession));
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     assert.deepEqual(errors,[]);

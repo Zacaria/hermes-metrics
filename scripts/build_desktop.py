@@ -10,7 +10,7 @@ import * as React from 'react';
 const {createElement: h, useState, useEffect, useRef} = React;
 const {host, ROUTES_AREA, SIDEBAR_NAV_AREA} = sdk;
 let rest, pluginContext;
-const SDK = {React, fetchJSON: url => rest(url.slice('/api/plugins/hermes-metrics'.length), {})};
+const SDK = {React, fetchJSON: (url, options) => rest(url.slice('/api/plugins/hermes-metrics'.length), options ? {method: options.method, body: typeof options.body === 'string' ? JSON.parse(options.body) : options.body} : {})};
 """
 FOOTER = """export default {id:'hermes-metrics',name:'Usage',register(ctx) {
   rest=ctx.rest; pluginContext=ctx;
