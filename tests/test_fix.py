@@ -5,7 +5,6 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import pytest
 
-sys.path.insert(0, str(Path.home() / '.hermes/hermes-agent'))
 pytest.importorskip('hermes_cli.kanban_db')
 
 from dashboard import hm_fix

@@ -45,11 +45,11 @@ Errors for both: 404 missing finding, 409 unknown or expired preview, 422 invali
 
 ## `GET health`
 
-`{"ok": true, "version": "0.11.3"}`
+`{"ok": true, "version": "0.11.4"}`
 
 ## Files
 
-All in `<Hermes home>/plugin-data/hermes-metrics/`:
+All in `<Hermes root>/plugin-data/hermes-metrics/`, shared by all profiles:
 
 - `events.db`: calls recorded by the `post_api_request` hook. Cannot be rebuilt.
 - `cache.db`: stored summary and insights results. Safe to delete; it is rebuilt at the next visit.

@@ -7,11 +7,11 @@
 **Know where every token goes, and what it costs.**
 Tokens and API-equivalent cost per model, project, day and task, inside [Hermes Agent](https://hermes-agent.nousresearch.com/docs).
 
-![version](https://img.shields.io/badge/version-0.11.3-ffe6cb?labelColor=041c1c)
+![version](https://img.shields.io/badge/version-0.11.4-ffe6cb?labelColor=041c1c)
 ![Hermes plugin](https://img.shields.io/badge/Hermes-plugin-ffe6cb?labelColor=041c1c)
 ![licence](https://img.shields.io/badge/licence-MIT-ffe6cb?labelColor=041c1c)
 
-[Install](#install) · [Features](#features) · [How it is calculated](docs/measures.md) · [API](docs/api.md)
+[Install](#install) · [Features](#features) · [How it is calculated](docs/measures.md) · [API](docs/api.md) · [Data and network](#what-usage-reads-writes-and-calls)
 
 </div>
 
@@ -21,7 +21,7 @@ Tokens and API-equivalent cost per model, project, day and task, inside [Hermes 
 hermes plugins install Zacaria/hermes-metrics --enable
 ```
 
-Then open the **Usage** tab in the web dashboard or the desktop app, or run `/usage-dashboard`. It works on any Hermes install, with the history you already have: it reads your Hermes databases read-only, needs no other plugin and sends nothing anywhere. It follows the Hermes theme and time zone.
+Then open the **Usage** tab in the web dashboard or the desktop app, or run `/usage-dashboard`. It works on any Hermes install, with the history you already have: it reads your Hermes databases read-only and needs no other plugin ([what it reads, writes and calls](#what-usage-reads-writes-and-calls)). It follows the Hermes theme and time zone.
 
 ## Features
 
@@ -61,16 +61,20 @@ The **Calendar** shows a year at a glance, one square per day. Click a day to se
 
 One installed copy shows the history of every Hermes profile. Install the plugin in the other profiles too if you want the exact time of their model calls, used by the five-minute token curve: `hermes -p <profile> plugins install Zacaria/hermes-metrics --enable`.
 
-## Objective
+## What Usage reads, writes and calls
 
-Answer "where do my tokens go, and how much does it cost?", as a standalone plugin that can be proposed to Hermes (Zacaria, 2026-12-22).
+- **Reads**, always read-only:
+  - the session database (`state.db`) of every Hermes profile: titles, folders, models and token counts, the role and time of each message, and the first message given to a sub-agent, to name it;
+  - every Kanban board (`kanban.db`): card titles, folders and runs;
+  - the project list (`projects.db`), and the names in the folders that hold your projects, to recognise links to them;
+  - `config.yaml`: time zone, the plugin's settings and the web app's address.
+- **Writes**, in `plugin-data/hermes-metrics/` under the Hermes root, shared by all profiles:
+  - `events.db`: one row per model call, recorded by the `post_api_request` hook from installation onward (time, duration, session, profile, model, provider, token counts, finish reason), never a prompt or an answer;
+  - `cache.db`: the results shown on the page, task titles included. Safe to delete.
+- **Creates one Kanban card** when you click **Send** in **Fix me**, and nothing before. The page remembers the board you chose in the browser's local storage.
+- **Calls**: Usage makes no network request of its own and sends your usage nowhere. To price a model, it asks Hermes, which may download a public price list (models.dev or OpenRouter). For a model Hermes has no price for, Hermes may also ask the provider recorded with the session for its model list, with the key you gave Hermes for it.
+- **Runs in the background**: one thread writes the recorded calls. Others calculate the figures when the page asks for them, reading up to eight sessions at a time. No scheduled job, no other process.
 
-## Decisions
+## License
 
-1. The plugin measures Hermes only (Zacaria, 2026-12-20).
-2. It covers tokens and costs only. Routing lives in hermes-kanban-manager; delivery and autonomy figures live in Pilotage. It depends on neither (Zacaria, 2026-12-22).
-3. Each task carries a level, **simple / medium / hard** (Zacaria, 2026-12-20), from tool calls, active time and model calls. Tokens are excluded, and the thresholds are plugin settings. *Agent's choice: the [six-point rule](docs/measures.md#tasks-and-levels).*
-4. History comes from the Hermes databases, read-only. One hook, `post_api_request`, records the time and tokens of each call from installation onward; prompts and messages are never stored.
-5. Costs are API-rate equivalents and shown as such; subscriptions are "included".
-6. Interface in English (Zacaria, 2026-12-22), on the theme variables of the Hermes app.
-7. Public repository `Zacaria/hermes-metrics` (Zacaria, 2026-12-20).
+[MIT](LICENSE)

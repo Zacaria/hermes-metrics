@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 from dashboard import hm_events
-from dashboard.hm_events import EventRecorder, current_profile
+from dashboard.hm_events import EventRecorder
 
 
 def test_observer_records_calls_without_message_text(tmp_path):
@@ -20,12 +20,22 @@ def test_observer_records_calls_without_message_text(tmp_path):
         assert {x[0] for x in db.execute("select name from sqlite_master where type='table'")} == {'calls'}
 
 
-def test_profile_comes_from_hermes_home(tmp_path, monkeypatch):
-    monkeypatch.delenv('HERMES_PROFILE', raising=False)
-    monkeypatch.setenv('HERMES_HOME', str(tmp_path / 'profiles' / 'reviewer'))
-    assert current_profile(tmp_path) == 'reviewer'
+def test_each_call_is_recorded_under_the_profile_hermes_serves(tmp_path, monkeypatch):
+    """One process can serve several profiles: Hermes's own override wins over the environment."""
+    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+    monkeypatch.setenv('HOME', str(tmp_path / 'home'))
     monkeypatch.setenv('HERMES_HOME', str(tmp_path))
-    assert current_profile(tmp_path) == 'default'
+    recorder = EventRecorder(tmp_path)
+    recorder.api_call(session_id='launch', model='m')
+    token = set_hermes_home_override(tmp_path / 'profiles' / 'reviewer')
+    try:
+        recorder.api_call(session_id='routed', model='m')
+    finally:
+        reset_hermes_home_override(token)
+    recorder.flush()
+    recorder.close()
+    with sqlite3.connect(tmp_path / 'plugin-data/hermes-metrics/events.db') as db:
+        assert dict(db.execute('select session_id,profile from calls')) == {'launch': 'default', 'routed': 'reviewer'}
 
 
 def test_bad_payloads_do_not_raise(tmp_path):
@@ -39,8 +49,11 @@ def test_bad_payloads_do_not_raise(tmp_path):
         assert db.execute('select count(*) from calls').fetchone() == (0,)
 
 
-def test_root_path_prefers_explicit_root_then_profile_home(tmp_path, monkeypatch):
+def test_root_path_prefers_explicit_root_then_hermes_root(tmp_path, monkeypatch):
     monkeypatch.delenv('HERMES_METRICS_ROOT', raising=False)
+    monkeypatch.setenv('HOME', str(tmp_path / 'home'))
+    monkeypatch.delenv('HERMES_HOME', raising=False)
+    assert hm_events.root_path() == tmp_path / 'home/.hermes'
     monkeypatch.setenv('HERMES_HOME', str(tmp_path / 'profiles' / 'builder'))
     assert hm_events.root_path() == tmp_path
     monkeypatch.setenv('HERMES_METRICS_ROOT', str(tmp_path / 'other'))

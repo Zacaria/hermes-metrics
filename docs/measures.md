@@ -34,7 +34,7 @@ At most five leads: positive estimated savings first, ordered by estimated gain;
 
 Leads are signals, not guaranteed savings: a cheaper model can give a weaker result. Fix me shows an investigation card and creates it only when you send it; it never changes the configuration. It reuses any non-archived card for the same finding across boards and periods; archive it to ask again.
 
-Regression coverage: `pytest -q tests/test_insights.py` exercises ranking and rule calculations with fictional usage. `node tests/ui/savings.mjs` exercises the web and generated desktop views, counts, empty state and entry timing; `node tests/ui/task-selection.mjs` checks task navigation using synthetic fixtures. These tests do not exercise an installed plugin.
+Regression coverage: `pytest -q tests/test_insights.py` exercises ranking and rule calculations with fictional usage. After `npm install` in `tests/ui`, `node tests/ui/savings.mjs` exercises the web and generated desktop views, counts, empty state and entry timing; `node tests/ui/task-selection.mjs` checks task navigation using synthetic fixtures. These tests do not exercise an installed plugin.
 
 ## Projects
 

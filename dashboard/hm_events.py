@@ -8,40 +8,26 @@ from pathlib import Path
 
 
 def root_path():
+    """The Hermes root: it holds the default profile's databases and every named profile's."""
     explicit = os.getenv('HERMES_METRICS_ROOT')
     if explicit:
         return Path(explicit).expanduser()
-    home = os.getenv('HERMES_HOME')
-    if home:
-        path = Path(home).expanduser()
-        return path.parent.parent if path.parent.name == 'profiles' else path
-    return Path.home() / '.hermes'
+    from hermes_constants import get_default_hermes_root
+    return get_default_hermes_root()
 
 
-def current_profile(root):
-    """Hermes names the profile after HERMES_HOME (~/.hermes = default, ~/.hermes/profiles/<name>).
+def current_profile():
+    """The profile Hermes serves right now; one process can serve several, so ask on every call.
 
     Informational only: a subscription call can fire this hook outside the profile's own process,
     so the reliable link to a profile is calls.session_id (found in that profile's state.db)."""
-    if os.getenv('HERMES_PROFILE'):
-        return os.getenv('HERMES_PROFILE')
-    home = os.getenv('HERMES_HOME')
-    if not home:
-        return 'default'
-    try:
-        home, root = Path(home).resolve(), Path(root).resolve()
-        if home == root:
-            return 'default'
-        parts = home.relative_to(root / 'profiles').parts
-        return parts[0] if len(parts) == 1 else 'custom'
-    except Exception:
-        return 'custom'
+    from hermes_constants import get_hermes_home, profile_name_for_home
+    return profile_name_for_home(get_hermes_home()) or 'custom'
 
 
 class EventRecorder:
     def __init__(self, root):
         self.path = Path(root) / 'plugin-data' / 'hermes-metrics' / 'events.db'
-        self.profile = current_profile(root)
         self.queue = queue.Queue(maxsize=4096)
         self.thread = threading.Thread(target=self._worker, daemon=True, name='hermes-metrics-writer')
         self.thread.start()
@@ -56,7 +42,7 @@ class EventRecorder:
         # A call without a model says nothing about consumption; an empty row would only skew counts.
         if not payload.get('model'):
             return
-        self._enqueue('call', payload)
+        self._enqueue('call', dict(payload, profile=current_profile()))
 
     def flush(self):
         self.queue.join()
@@ -84,7 +70,7 @@ class EventRecorder:
                     if not isinstance(usage, dict):
                         continue
                     buckets = [int(usage.get(k + '_tokens') or 0) for k in ('input', 'output', 'cache_read', 'cache_write', 'reasoning')]
-                    db.execute('INSERT INTO calls VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', (payload.get('ended_at') or now, payload.get('session_id'), self.profile, payload.get('model'), payload.get('provider'), payload.get('api_duration'), *buckets, payload.get('finish_reason')))
+                    db.execute('INSERT INTO calls VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', (payload.get('ended_at') or now, payload.get('session_id'), payload['profile'], payload.get('model'), payload.get('provider'), payload.get('api_duration'), *buckets, payload.get('finish_reason')))
                 db.commit()
             except Exception:
                 if db:

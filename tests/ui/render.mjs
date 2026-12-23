@@ -1,12 +1,17 @@
-import {chromium} from '/home/hermes/repos/botters/node_modules/playwright/index.mjs';
-import {readFileSync} from 'node:fs';
+// Needs `npm install` in tests/ui. CHROMIUM_PATH picks a browser; otherwise the system's Chromium, then Playwright's.
+import {chromium} from 'playwright';
+import {existsSync, readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import {dirname, join} from 'node:path';
 import assert from 'node:assert/strict';
 
 const root = new URL('../../', import.meta.url);
+const packageFile = (name, file) => join(dirname(createRequire(import.meta.url).resolve(name+'/package.json')), file);
+const systemChromium = '/usr/bin/chromium';
 export const fixture = name => JSON.parse(readFileSync(new URL(`tests/fixtures/${name}.sample.json`, root)));
 export const units = (() => { const s=fixture('summary'); return s.tasks.map(row => Object.fromEntries(s.task_columns.map((c,i)=>[c,row[i]]))); })();
-const files = {'/':'tests/ui/harness.html','/index.js':'dashboard/dist/index.js','/style.css':'dashboard/dist/style.css','/react.js':'/home/hermes/repos/havesomecode/node_modules/react/umd/react.development.js','/react-dom.js':'/home/hermes/repos/havesomecode/node_modules/react-dom/umd/react-dom.development.js'};
-export const browser = await chromium.launch({executablePath:'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
+const files = {'/':'tests/ui/harness.html','/index.js':'dashboard/dist/index.js','/style.css':'dashboard/dist/style.css','/react.js':packageFile('react','umd/react.development.js'),'/react-dom.js':packageFile('react-dom','umd/react-dom.development.js')};
+export const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH || (existsSync(systemChromium) ? systemChromium : undefined),headless:true,args:['--no-sandbox']});
 // `server` is read on every request, so a test can change what the API answers while the page runs.
 // `thrown` replaces the error the page receives for a failed request (the shapes of the real fetchers).
 export async function makePage({width=1280, desktop=false, server={}, thrown=null, hostHeight=null}={}) {

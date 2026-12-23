@@ -41,7 +41,7 @@ def join(threads):
 
 @pytest.mark.parametrize('path', ['plugin.yaml', 'dashboard/manifest.json', 'dashboard/dist/index.js', 'desktop/plugin.js'])
 def test_release_version(path):
-    assert '0.11.3' in (Path(__file__).resolve().parents[1] / path).read_text()
+    assert '0.11.4' in (Path(__file__).resolve().parents[1] / path).read_text()
 
 
 @pytest.mark.parametrize('module,kind', [(summary, 'summary'), (insights, 'insights')])

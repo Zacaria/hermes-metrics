@@ -6,6 +6,8 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+# Hermes itself (hermes_constants, hermes_cli): importable already in its own venv, else from a standard install.
+sys.path.append(str(Path.home() / '.hermes/hermes-agent'))
 
 
 @pytest.fixture(autouse=True)
