@@ -31,6 +31,8 @@ async function dimensions(width){
 
 await run([
   ['selected buttons are readable',async()=>{const {page}=await makePage();try{await open(page);const found=await page.evaluate(contrast);assert(found.length>=2,'selected buttons');for(const b of found)assert(b.opaque&&b.ratio>=4.5,JSON.stringify(b));}finally{await page.close();}}],
+  // The desktop app's card colour is a 5 % veil over the page: as a text colour it is invisible.
+  ...[['light','#fcfcfc','#000','#171719'],['dark','#171719','#fff','#f2f2f2']].map(([theme,background,veil,text])=>['selected buttons are readable in the desktop app, '+theme,async()=>{const {page}=await makePage({desktop:true});try{await open(page,'/#/usage?days=7');await page.addStyleTag({content:`:root{--portal-page-background:${background};--ui-bg-card:color-mix(in srgb,${veil} 5%,transparent);--ui-text-primary:${text}}`});const found=await page.evaluate(contrast);assert(found.length>=2,'selected buttons');for(const b of found)assert(b.opaque&&b.ratio>=4.5,JSON.stringify(b));}finally{await page.close();}}]),
   ...[1280,390,320].map(width=>[width+'px: every view fits',()=>dimensions(width)]),
   ['no French in any view',async()=>{const {page}=await makePage();try{await open(page);let views=0;await eachView(page,async view=>{assert.deepEqual(await frenchIn(page),[],view);views++;});assert.equal(views,12);
     // The chart tooltip is only written on hover.

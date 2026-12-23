@@ -80,7 +80,7 @@
 .hm-root .hm-header button,.hm-root .hm-subviews button,.hm-root .hm-task-filters select,.hm-root .hm-task-filters input{min-height:32px}
 .hm-root .hm-period{display:flex;gap:3px;margin:0;padding:0}
 .hm-root .hm-period button,.hm-root .hm-subviews button,.hm-root .hm-task-filters select,.hm-root .hm-task-filters input,.hm-root .hm-zoom button{font:inherit;color:inherit;background:var(--ui-bg-card,var(--color-card,var(--background)));border:1px solid var(--ui-stroke-secondary,var(--color-border,var(--border)));border-radius:6px;padding:5px 9px}
-.hm-root .hm-period button[aria-pressed=true],.hm-root .hm-subviews button[aria-pressed=true]{background:var(--ui-text-primary,var(--midground,var(--foreground)));color:var(--ui-bg-card,var(--color-card,var(--background)))}
+.hm-root .hm-period button[aria-pressed=true],.hm-root .hm-subviews button[aria-pressed=true]{background:var(--ui-text-primary,var(--midground,var(--foreground)));color:var(--portal-page-background,var(--color-card,var(--background)))}
 .hm-root .hm-updated{font-size:12px;color:var(--ui-text-secondary,var(--color-text-secondary,var(--muted-foreground)));white-space:nowrap}
 .hm-root .hm-tabs{margin:4px 0 8px;gap:3px;max-width:100%;overflow-x:auto;flex-wrap:nowrap}
 .hm-root .hm-tabs button{min-height:36px;padding:6px 12px;white-space:nowrap}
