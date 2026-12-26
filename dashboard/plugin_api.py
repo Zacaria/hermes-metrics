@@ -5,6 +5,9 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
+from hermes_constants import get_hermes_home
+from hermes_cli import kanban_db, profiles
+from hermes_cli.kanban_db_connect import connect_closing
 
 # Hermes remounts this file but does not evict the helper modules' plain names.
 # Evict only helpers loaded from this plugin, never similarly named modules elsewhere.
@@ -21,6 +24,22 @@ sys.path.insert(0, str(_dashboard))
 import hm_summary as aggregation
 import hm_insights as insights
 import hm_fix as fix
+import hm_events as events
+import hm_core as core
+
+
+def _pricing_table():
+    from agent.usage_pricing import get_pricing_entry
+    return get_pricing_entry
+
+
+def wire(events, core, fix):
+    events.host_home = get_hermes_home
+    core._pricing_table = _pricing_table
+    fix.kb, fix.profiles, fix.connect_closing = kanban_db, profiles, connect_closing
+
+
+wire(events, core, fix)
 
 router = APIRouter()
 

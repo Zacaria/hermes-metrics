@@ -5,7 +5,6 @@ import logging
 import os
 import re
 import sqlite3
-import sys
 from contextlib import closing
 from decimal import Decimal
 from pathlib import Path
@@ -92,14 +91,7 @@ PRICING_ERRORS = set()
 
 
 def _pricing_table():
-    # The Hermes rate table (agent/usage_pricing.py) imports top-level modules of the Hermes checkout that its
-    # editable install does not map. The gateway has the checkout on sys.path; a test or a CLI does not.
-    import agent
-    checkout = str(Path(next(iter(agent.__path__))).resolve().parent)
-    if checkout not in sys.path:
-        sys.path.append(checkout)
-    from agent.usage_pricing import get_pricing_entry
-    return get_pricing_entry
+    raise ImportError('price table not provided')
 
 
 def _pricing_entry(model, provider, base_url):
