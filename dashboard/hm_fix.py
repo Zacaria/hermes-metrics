@@ -17,6 +17,7 @@ except ImportError:
     import hm_summary as summary
 
 logger = logging.getLogger(__name__)
+kb = profiles = connect_closing = None
 LOCK = threading.Lock()
 PREVIEWS = collections.OrderedDict()  # preview id -> exact card shown, so that the card sent is the card read
 MAX_PREVIEWS = 32
@@ -56,8 +57,6 @@ def _board_path(root, board):
 
 def _target(root):
     """Kanban module, current board, usable boards and assignee; None without a Kanban in this root."""
-    from hermes_cli import kanban_db as kb
-    from hermes_cli import profiles
     root = Path(root).resolve()
     if Path(kb.kanban_home()).resolve() != root:
         return None
@@ -179,7 +178,6 @@ def create(days, key, token, board, root):
         shown = PREVIEWS.get(token)
         if shown is None or shown[:2] != (days, key):
             raise Expired()
-        from hermes_cli.kanban_db_connect import connect_closing
         with connect_closing(db_path=_board_path(Path(root).resolve(), board), board=board) as conn:
             card_id = kb.create_task(conn, **shown[2], created_by='usage', workspace_kind='scratch',
                                      idempotency_key='usage-fix:' + key, board=board)

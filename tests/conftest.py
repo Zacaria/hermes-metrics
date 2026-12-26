@@ -1,4 +1,5 @@
 """Make `dashboard` importable when pytest is run as a script, without `python -m`."""
+import importlib.util
 import os
 import sys
 from pathlib import Path
@@ -7,7 +8,12 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 # Hermes itself (hermes_constants, hermes_cli): importable already in its own venv, else from a standard install.
-sys.path.append(str(Path.home() / '.hermes/hermes-agent'))
+if importlib.util.find_spec('hermes_sdk') is None:
+    sys.path.append(str(Path.home() / '.hermes/hermes-agent'))
+
+from dashboard import hm_events, hm_core, hm_fix
+from dashboard.plugin_api import wire
+wire(hm_events, hm_core, hm_fix)
 
 
 @pytest.fixture(autouse=True)

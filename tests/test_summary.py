@@ -211,7 +211,7 @@ def test_calls_curve_and_user_tables_of_events_db_left_untouched(tmp_path):
     slot = (int(time.time()) // 300 - 3) * 300
     recorder = EventRecorder(tmp_path)
     for model, at, count in [('big[1m]', slot + 1, 100), ('small', slot + 2, 5), ('big', slot + 301, 7), ('old', slot - 90 * 86400, 1)]:
-        recorder.api_call(model=model, ended_at=at, usage={'input_tokens': count, 'output_tokens': 1})
+        recorder.api_call(model=model, profile='default', ended_at=at, usage={'input_tokens': count, 'output_tokens': 1})
     recorder.flush()
     recorder.close()
     result = summary.calculate(1, tmp_path)

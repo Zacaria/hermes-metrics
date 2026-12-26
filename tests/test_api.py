@@ -105,26 +105,11 @@ def test_registration_records_api_calls_only(root):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
 
-    class Context:
-        def __init__(self):
-            self.hooks = {}
-
-        def register_hook(self, name, fn):
-            self.hooks[name] = fn
-
-        def register_command(self, name, fn, description):
-            self.command = fn
-
-        def on_unload(self, fn):
-            self.unload = fn
-
-    ctx = Context()
-    module.register(ctx)
-    ctx.hooks['post_api_request'](usage={'input_tokens': 2}, session_id='s', model='acme-big', provider='acme')
-    ctx.hooks['post_api_request'](usage=object())
-    assert list(ctx.hooks) == ['post_api_request']
-    ctx.unload()
+    from hermes_sdk import model
+    from hermes_sdk.testing import FakeServices, TestHost
+    with TestHost(module.plugin, services=FakeServices(profile_home=root)) as host:
+        host.fire_hook(model.request.finished, {'usage': {'input_tokens': 2}, 'session_id': 's', 'model': 'acme-big', 'provider': 'acme', 'api_call_count': 1, 'started_at': 1, 'ended_at': 2, 'api_duration': 1, 'message_count': 0, 'assistant_message': {'role': 'assistant'}, 'assistant_content_chars': 0, 'assistant_tool_call_count': 0})
+        assert host.run_command('usage-dashboard') == 'http://127.0.0.1:9119/usage'
     with closing(sqlite3.connect(root / 'plugin-data/hermes-metrics/events.db')) as db:
         assert db.execute('select input_tokens from calls').fetchone()[0] == 2
         assert {r[0] for r in db.execute("select name from sqlite_master where type='table'")} == {'calls'}
-    assert ctx.command('') == 'http://127.0.0.1:9119/usage'

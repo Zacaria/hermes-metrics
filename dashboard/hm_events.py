@@ -5,24 +5,18 @@ import sqlite3
 import threading
 import time
 from pathlib import Path
+from collections.abc import Mapping
+
+host_home = None
 
 
-def root_path():
+def root_path(home=None):
     """The Hermes root: it holds the default profile's databases and every named profile's."""
     explicit = os.getenv('HERMES_METRICS_ROOT')
     if explicit:
         return Path(explicit).expanduser()
-    from hermes_constants import get_default_hermes_root
-    return get_default_hermes_root()
-
-
-def current_profile():
-    """The profile Hermes serves right now; one process can serve several, so ask on every call.
-
-    Informational only: a subscription call can fire this hook outside the profile's own process,
-    so the reliable link to a profile is calls.session_id (found in that profile's state.db)."""
-    from hermes_constants import get_hermes_home, profile_name_for_home
-    return profile_name_for_home(get_hermes_home()) or 'custom'
+    home = Path(home or host_home())
+    return home.parent.parent if home.parent.name == 'profiles' else home
 
 
 class EventRecorder:
@@ -42,7 +36,7 @@ class EventRecorder:
         # A call without a model says nothing about consumption; an empty row would only skew counts.
         if not payload.get('model'):
             return
-        self._enqueue('call', dict(payload, profile=current_profile()))
+        self._enqueue('call', payload)
 
     def flush(self):
         self.queue.join()
@@ -67,7 +61,7 @@ class EventRecorder:
                 now = time.time()
                 if kind == 'call':
                     usage = payload.get('usage') or {}
-                    if not isinstance(usage, dict):
+                    if not isinstance(usage, Mapping):
                         continue
                     buckets = [int(usage.get(k + '_tokens') or 0) for k in ('input', 'output', 'cache_read', 'cache_write', 'reasoning')]
                     db.execute('INSERT INTO calls VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', (payload.get('ended_at') or now, payload.get('session_id'), payload['profile'], payload.get('model'), payload.get('provider'), payload.get('api_duration'), *buckets, payload.get('finish_reason')))

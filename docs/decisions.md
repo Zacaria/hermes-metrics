@@ -14,3 +14,4 @@ Answer "where do my tokens go, and how much does it cost?", as a standalone plug
 6. Interface in English (Zacaria, 2026-12-22), on the theme variables of the Hermes app.
 7. Public repository `Zacaria/hermes-metrics` (Zacaria, 2026-12-20).
 8. No CSS outside the plugin's page: the menu icon comes from the icons Hermes offers, `BarChart3` in the web dashboard and `credit-card` in the desktop app (catalog rule 8, 2026-12-23).
+9. Usage runs on the public `hermes_sdk`; the dashboard entry point `plugin_api.py` is the only file that imports Hermes internals and hands them to the helpers; requires Hermes >= 1.1.0. *Agent's choice: version 0.12.0*.
