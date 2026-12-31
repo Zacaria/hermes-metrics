@@ -1,5 +1,7 @@
 # Contributing
 
+Please follow the [Code of Conduct](CODE_OF_CONDUCT.md) and see the [Security policy](SECURITY.md) for private vulnerability reporting.
+
 ## Commit messages and pull request titles
 
 Use [Conventional Commits](https://www.conventionalcommits.org/) for commit messages and pull request titles:
@@ -25,3 +27,15 @@ npx --yes @biomejs/biome@2.6.12 lint .
 ```
 
 Optionally run `lefthook install` once to check commits and pushes locally.
+
+## Releases
+
+Update the version, then generate the new changelog entry (replace `<version>`):
+
+```sh
+printf '%s\n' '{"version":"<version>"}' > "$TMPDIR/version.json"
+npx --yes --package conventional-changelog@8.1.3 --package conventional-changelog-conventionalcommits@10.4.3 \
+  conventional-changelog -p conventionalcommits -c "$TMPDIR/version.json"
+```
+
+Review and merge the changes, then run `gh release create v<version> --generate-notes`.
