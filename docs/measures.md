@@ -20,7 +20,7 @@ Optional local subscription readings, forecasts and reserves are described in [Q
 
 - A task is a chat request with its answer, a sub-agent, or a run of a Kanban card. The tokens of a chat session are split between its requests by their number of model responses. In-place compaction copies are counted once using message identity; older rows without identity are matched by timestamp, content and tool fields across archived and active copies. Standalone compaction handoffs are not requests.
 - Regression coverage: `pytest -q tests/test_summary.py` checks copied turns, task costs and cache invalidation with fictional sessions. UI and Improve use the same summary tasks.
-- Six-point rule: tool calls (15 and 60), active time (5 and 20 min) and model calls (20 and 80) give one point per threshold reached. 0–1 is simple, 2–4 medium, 5–6 hard. Tokens are excluded. The thresholds are plugin settings.
+- Six-point rule: tool calls (15 and 60), active time (5 and 20 min) and model calls (20 and 80) give one point per threshold reached. 0–1 is simple, 2–4 medium, 5–6 hard. Tokens are excluded. The thresholds are [plugin settings](configuration.md).
 - In a chat, pauses longer than ten minutes do not count as active time.
 - Scheduled (cron) sessions count in costs but are not listed as tasks.
 - A card run stopped by a quota limit or taken back by hand is not a task: the card runs again. Neither is a card closed by hand without an agent.
