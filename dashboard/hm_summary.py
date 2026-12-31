@@ -338,24 +338,35 @@ def session_details(c, sessions):
     return found
 
 
-def recorded_calls(selected, start, end):
+def recorded_calls(selected, start, end, errors):
     """Tokens per model in 5-minute buckets, from the exact call times in events.db."""
     result = no_calls()
     buckets = collections.defaultdict(collections.Counter)
     placeholders = ','.join('?' for _ in selected)
     for home in selected.values():
         events = home / 'plugin-data/hermes-metrics/events.db'
-        if not events.exists():
-            continue
-        with ro(events) as db:
-            if not hm_core.columns(db, 'calls'):
+        try:
+            if not events.exists():
                 continue
-            since = db.execute(f'SELECT min(ts) FROM calls WHERE profile IN ({placeholders})', tuple(selected)).fetchone()[0]
+            # Only merge a file once both queries and all rows have been read.
+            local = collections.defaultdict(collections.Counter)
+            with ro(events) as db:
+                if not hm_core.columns(db, 'calls'):
+                    continue
+                since = db.execute(f'SELECT min(ts) FROM calls WHERE profile IN ({placeholders})', tuple(selected)).fetchone()[0]
+                if since is not None and not math.isfinite(since):
+                    raise ValueError('Invalid call timestamp')
+                for row in db.execute(f'SELECT ts,model,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens FROM calls WHERE ts>=? AND ts<? AND profile IN ({placeholders})', (start, end, *selected)):
+                    stamp = math.floor(row['ts'] / CALL_BUCKET_S) * CALL_BUCKET_S
+                    local[stamp][model_name(row['model'])] += sum(row[k + '_tokens'] or 0 for k in BUCKETS)
             if since is not None:
                 result['since'] = min(result['since'], since) if result['since'] is not None else since
-            for row in db.execute(f'SELECT ts,model,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens FROM calls WHERE ts>=? AND ts<? AND profile IN ({placeholders})', (start, end, *selected)):
-                stamp = math.floor(row['ts'] / CALL_BUCKET_S) * CALL_BUCKET_S
-                buckets[stamp][model_name(row['model'])] += sum(row[k + '_tokens'] or 0 for k in BUCKETS)
+        except Exception:
+            logger.exception('hermes-metrics: cannot read %s', events)
+            errors.append('Unreadable events database: ' + str(events))
+            continue
+        for stamp, counts in local.items():
+            buckets[stamp].update(counts)
     totals = sum(buckets.values(), collections.Counter())
     models = sorted({m for row in buckets.values() for m in row}, key=lambda m: (-totals[m], m))
     result.update(models=models, points=[[t, [buckets[t].get(m) for m in models]] for t in sorted(buckets)])
@@ -597,11 +608,7 @@ def calculate(days, home, selected):
         'tokens': {'total': sum(totals.values()), **{k: totals[k] for k in BUCKETS}} if readable else result['overview']['tokens'],
         'cost_usd': total_cost(x for m in models.values() for x in m['costs']),
         'tasks': len(tasks)}
-    try:
-        result['calls'] = recorded_calls(selected, start, now)
-    except Exception:
-        logger.exception('hermes-metrics: cannot read recorded calls')
-        errors.append('Recorded calls unavailable')
+    result['calls'] = recorded_calls(selected, start, now, errors)
     if hm_core.PRICING_ERRORS:
         errors.append(PRICING_ERROR)
     return result
