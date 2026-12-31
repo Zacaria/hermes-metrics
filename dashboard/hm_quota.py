@@ -71,7 +71,7 @@ def window_info(window):
             start = end.replace(year=year, month=month, day=min(end.day, calendar.monthrange(year, month)[1]))
             length = reset - start.timestamp()
     match = re.fullmatch(r'(?:week|semaine)\s+(.+)|(.+)\s+week', name)
-    if match:
+    if match and name != 'current week':
         scope = match.group(1) or match.group(2)
         length = length or 604800
     return label, scope, reset, length

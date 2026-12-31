@@ -4,6 +4,8 @@ import sys
 import time
 from pathlib import Path
 
+import pytest
+
 SCRIPT = Path(__file__).resolve().parents[1] / 'dashboard/hm_quota.py'
 
 
@@ -29,6 +31,37 @@ def test_quota_cli_reserve_and_stale(tmp_path):
     reading.write_text(json.dumps(data))
     stale = cli()['subscriptions'][0]
     assert stale['state'] == 'unknown' and stale['windows'][0]['used_percent'] is None
+
+
+@pytest.mark.parametrize(('label', 'scope'), [
+    ('Week', None),
+    ('Weekly', None),
+    ('  CURRENT WEEK  ', None),
+    ('Semaine', None),
+    ('Week Opus', 'opus'),
+    ('Opus week', 'opus'),
+    ('Semaine Fable', 'fable'),
+])
+@pytest.mark.parametrize('window_s', [None, 600000])
+def test_weekly_window_scope(label, scope, window_s):
+    from dashboard.hm_quota import window_info
+
+    assert window_info({'label': label, 'window_s': window_s}) == (
+        label, scope, None, window_s or 604800)
+
+
+@pytest.mark.parametrize('label', ['Week', 'Current week'])
+def test_all_model_weekly_window_keeps_subscription_available(tmp_path, label):
+    now = time.time()
+    reading = tmp_path / 'reading.json'
+    reading.write_text(json.dumps({'collected_at': now, 'providers': [
+        {'id': 'claude', 'status': 'ok', 'windows': [
+            {'label': label, 'used_percent': 33, 'resets_at': now + 3.5 * 86400}]}]}))
+    (tmp_path / 'config.yaml').write_text('plugins: {entries: {hermes-metrics: {settings: {quota_file: ' + json.dumps(str(reading)) + '}}}}')
+    sub = json.loads(subprocess.check_output([sys.executable, str(SCRIPT), '--home', str(tmp_path)], text=True))['subscriptions'][0]
+    assert sub['windows'][0]['scope'] is None
+    assert sub['windows'][0]['state'] == 'ok'
+    assert sub['state'] == 'ok' and sub['mobilisable']
 
 
 def test_credits_pass_through_only_from_a_fresh_reading(tmp_path):
