@@ -676,7 +676,7 @@ var MotionMini=(()=>{var M=Object.defineProperty;var oe=Object.getOwnPropertyDes
       range[0]=localTime(address.day); range[1]=localTime(next);
     }
     const scope = units.filter(u => (!address.project || u.project===address.project) && u.started_at>=range[0] && u.started_at<range[1] && (!address.day || dayKey(u.started_at)===address.day));
-    const modelMatches = (actual,wanted) => !wanted || actual===wanted || (actual || '').toLowerCase().includes(wanted.toLowerCase());
+    const modelMatches = (actual,wanted) => !wanted || (actual || '').toLowerCase()===wanted.toLowerCase();
     const filtered = scope.filter(u => modelMatches(u.model,address.model) && (!address.level || u.level===address.level) && (!address.type || u.kind===address.type) && (!address.q || shortTitle(u).toLocaleLowerCase('en').includes(address.q.toLocaleLowerCase('en'))));
     const sorted = filtered;
     const total = (list,key) => list.some(u=>u[key]!=null) ? list.reduce((n,u)=>n+(u[key]??0),0) : null;

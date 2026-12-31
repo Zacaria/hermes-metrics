@@ -215,7 +215,7 @@ def test_root_boundary_and_pinned_db(tmp_path, monkeypatch):
 def test_body_for_every_lead(tmp_path, lead_id, filters):
     item = hm_fix.insights.lead(10, lead_id, 'Finding $42.00.', 'Run this kind of task on acme-small: $12.00.', filters, 12)[1]
     cols = hm_fix.summary.TASK_COLUMNS
-    task = dict(model='ACME-BIG-v1', level='simple', project='fiction', kind='subagent', profile='builder', cost_usd=42, title='Example\ntitle', session_id='fictional')
+    task = dict(model='ACME-BIG', level='simple', project='fiction', kind='subagent', profile='builder', cost_usd=42, title='Example\ntitle', session_id='fictional')
     tasks = {'task_columns': cols, 'tasks': [[task.get(c) for c in cols] for _ in range(7)]}
     body = hm_fix._body(7, item, tasks, tmp_path)
     assert 'open Usage > Tasks' in body.splitlines()[0]
@@ -226,6 +226,15 @@ def test_body_for_every_lead(tmp_path, lead_id, filters):
     assert hm_fix.TITLES[lead_id].format(**filters)
     assert not hm_fix._matches(task, {'project': 'Fiction'})
     assert not hm_fix._matches(task, {'level': 'hard'})
+
+
+def test_model_filter_matches_the_whole_name():
+    filters = {'model': 'acme-big'}
+    assert hm_fix._matches({'model': 'ACME-BIG'}, filters)
+    assert not hm_fix._matches({'model': 'acme-big-v1'}, filters)
+    assert not hm_fix._matches({'model': 'other-acme-big'}, filters)
+    assert not hm_fix._matches({}, filters)
+    assert hm_fix._matches({}, {})
 
 
 def test_insights_cache_has_no_fix(tmp_path):

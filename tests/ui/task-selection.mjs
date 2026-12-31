@@ -11,6 +11,20 @@ const titles=page=>page.locator('#hm-panel tbody tr td:first-child .hm-task-labe
 const answers=async (page,n)=>assert.match(await page.locator('.hm-answer').innerText(),new RegExp('^'+count(n)+'\\b'));
 
 await run([
+  ['a model filter excludes longer model names',async()=>{
+    const {page}=await makePage({server:{edit:(name,data)=>{
+      if(name!=='summary')return;
+      const model=data.task_columns.indexOf('model');
+      data.tasks=data.tasks.slice(0,2);
+      data.tasks[0][model]='acme-big';
+      data.tasks[1][model]='acme-big-v1';
+    }}});
+    try {
+      await open(page,'/?tab=tasks&view=list&model=acme-big');
+      await answers(page,1);
+      assert.deepEqual((await titles(page)).map(s=>s.trim()),[units[0].title]);
+    } finally {await page.close();}
+  }],
   ['each saving opens its tasks, filtered and sorted by cost',async()=>{const {page}=await makePage();try{await open(page);await tabButton(page,'Savings').click();const {leads}=fixture('insights');assert.equal(await tabButton(page,'Savings').getAttribute('aria-label'),'Savings '+leads.filter(x=>x.gain_usd>0).length);assert.equal(await page.locator('.hm-lead-list li').count(),leads.length);for(let i=0;i<leads.length;i++){const f=leads[i].filter, expected=units.filter(u=>matches(u,f)), item=page.locator('.hm-lead-list li').nth(i);assert(expected.length>1,'fixture lead '+i);assert.match(await item.innerText(),new RegExp('\\n'+expected.length+' tasks'));if(leads[i].gain_usd!=null)assert.match(await item.innerText(),/What you save/);await item.getByRole('button').click();assert.equal(params(page).get('tab'),'tasks');assert.equal(params(page).get('view'),'list');assert.equal(params(page).get('sort'),'cost');for(const key of ['model','project','level','kind'])assert.equal(params(page).get(key==='kind'?'type':key),f[key]??null);await answers(page,expected.length);assert.deepEqual((await titles(page)).map(s=>s.trim()),grouped(byCost(expected).slice(0,10)).map(u=>u.title));await page.goBack();}}finally{await page.close();}}],
   ['a saving with one matching task says so',async()=>{const {page}=await makePage({server:{edit:(name,data)=>{if(name==='insights')data.leads=[data.leads[0]];else{const f=fixture('insights').leads[0].filter,model=data.task_columns.indexOf('model'),level=data.task_columns.indexOf('level');data.tasks=[data.tasks.find(row=>row[model]===f.model&&row[level]===f.level)];}}}});try{await open(page,'/?tab=leads');await page.getByRole('button',{name:'See the 1 task',exact:true}).waitFor();}finally{await page.close();}}],
   ['a model row opens its tasks, and leaving drops the filters',async()=>{const {page}=await makePage();try{await open(page,'/?tab=models');const row=page.locator('#hm-panel tbody tr').first(), shown=Number(await row.locator('td').nth(2).innerText());await row.getByRole('button').click();const q=params(page), expected=units.filter(u=>matches(u,{model:q.get('model'),level:q.get('level')}));assert.equal(q.get('tab'),'tasks');assert(q.get('model')&&q.get('level'));assert.equal(q.get('type'),null);assert.equal(expected.length,shown);await answers(page,shown);assert.equal(await filter(page,'Model').locator('select').inputValue(),q.get('model'));assert.equal(await filter(page,'Level').locator('select').inputValue(),q.get('level'));await tabButton(page,'Costs').click();for(const key of ['model','level','type','q'])assert.equal(params(page).get(key),null,key+' must not filter Costs silently');}finally{await page.close();}}],
