@@ -93,6 +93,8 @@ def post_reserve(request: ReserveRequest):
         return quota.set_reserve(aggregation.home_path(), request.subscription, request.percent)
     except KeyError:
         raise HTTPException(status_code=404, detail='Unknown or view-only subscription')
+    except quota.ReserveFileError as error:
+        raise HTTPException(status_code=503, detail='Cannot read reserves.json') from error
 
 
 class PreviewRequest(BaseModel):
