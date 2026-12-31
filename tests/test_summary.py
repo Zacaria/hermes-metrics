@@ -510,6 +510,34 @@ def test_unreadable_session_is_one_task_and_keeps_its_tokens(tmp_path, caplog):
     assert any('bad' in r.getMessage() and r.exc_info for r in caplog.records)
 
 
+@pytest.mark.parametrize('bad,good', [('default', 'other'), ('other', 'default')])
+def test_unreadable_events_database_keeps_other_calls(tmp_path, bad, good):
+    homes = two_profiles(tmp_path)
+    expected = calculate(7, homes[good])['calls']
+    assert expected['models'] == [good]
+    events = homes[bad] / 'plugin-data/hermes-metrics/events.db'
+    events.write_text('not a database' * 100)
+    count_also(tmp_path, 'other')
+    result = calculate(7, tmp_path)
+    assert result['calls'] == expected
+    assert result['errors'] == ['Unreadable events database: ' + str(events)]
+
+
+@pytest.mark.parametrize('damage', [
+    "UPDATE calls SET ts='invalid'",
+    "INSERT INTO calls (ts,profile,model,input_tokens) SELECT ts,profile,model,'bad' FROM calls",
+])
+def test_invalid_calls_do_not_contribute_partial_data(tmp_path, damage):
+    homes = two_profiles(tmp_path)
+    expected = calculate(7, homes['other'])['calls']
+    events = tmp_path / 'plugin-data/hermes-metrics/events.db'
+    run_sql(events, 'UPDATE calls SET ts=ts-300', damage)
+    count_also(tmp_path, 'other')
+    result = calculate(7, tmp_path)
+    assert result['calls'] == expected
+    assert result['errors'] == ['Unreadable events database: ' + str(events)]
+
+
 def test_unreadable_databases_are_reported(tmp_path):
     (tmp_path / 'state.db').write_text('not a database' * 100)
     (tmp_path / 'kanban.db').write_text('not a database' * 100)
@@ -518,7 +546,9 @@ def test_unreadable_databases_are_reported(tmp_path):
     events.write_text('not a database' * 100)
     result = calculate(7, tmp_path)
     assert result['errors'] == ['Unreadable session database: ' + str(tmp_path / 'state.db'),
-                                'Unreadable Kanban database: ' + str(tmp_path / 'kanban.db'), 'Recorded calls unavailable']
+                                'Unreadable Kanban database: ' + str(tmp_path / 'kanban.db'),
+                                'Unreadable events database: ' + str(events)]
+    assert result['calls'] == summary.no_calls()
     assert result['overview']['tokens']['total'] is None
 
 
