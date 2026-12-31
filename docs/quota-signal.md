@@ -15,6 +15,7 @@ Usage collects nothing from providers. It reads one local JSON file named by the
 - `credits` (optional): `true` when paid credits still carry work past the plan limit.
 - `status`: `ok`, `login` or `unavailable`. An optional `_provider_collected_at` object (`{id: time}`) dates one provider separately.
 - Window length comes from `window_s` when given, else from the label: `5 h` or `Session`; `Week`, `Weekly`, `Current week`, `Semaine`; `Month`, `Monthly allowance`, `Mois` (the calendar month before the reset). `Week X`, `X week` or `Semaine X` is a window of model X only.
+- `used_percent` may exceed 100 when a limit is overrun: the value is kept as read, and the window and its subscription are `exhausted`, never `mobilisable`. A negative or non-numeric `used_percent` is not measured.
 - A reading older than 15 minutes is not used: no value, no spare quota.
 
 Ids map to Hermes providers: `claude` (`claude-subscription-directsdk-experimental`, `anthropic`), `codex` (`openai-codex`), `gemini` (`google-ai-ultra`). Any other id, such as `grok`, is **view only**: shown, never counted as spare.
@@ -58,7 +59,7 @@ Each is the percentage expected to be used when the window renews, or `null` whe
 | `habit` | used × (1 + usual Hermes use of the hours left / usual use of the hours elapsed), by hour of the week over 28 days. Needs 7 days of recorded calls. |
 | `committed` | used + Kanban cards already engaged × mean tokens of a card (7 days) × percent per token of this window. Windows under a day count running cards, longer ones running and ready cards. |
 
-`forecast_percent` is the **highest** of them and `basis` names it, so no single estimate can promise a surplus. Without `linear`, `recent` or `habit`, there is no forecast. `margin_percent` = 100 − reserve − forecast. A window is `exhausted` at 100% used, `at_risk` when the margin is 0 or less, `ok` when positive, `unknown` without a fresh value or a forecast.
+`forecast_percent` is the **highest** of them and `basis` names it, so no single estimate can promise a surplus. Without `linear`, `recent` or `habit`, there is no forecast. `margin_percent` = 100 − reserve − forecast. A window is `exhausted` at or above 100% used, `at_risk` when the margin is 0 or less, `ok` when positive, `unknown` without a fresh value or a forecast.
 
 `uncertainty` lists what is missing: `early_window`, `no_recent_readings`, `no_habit_history`, `no_call_history` (recorded calls do not cover the window, so engaged cards cannot be sized). Use outside Hermes is in `used_percent` but not in Hermes's calls, which makes `committed` high rather than low.
 

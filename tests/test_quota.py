@@ -45,6 +45,27 @@ def test_credits_pass_through_only_from_a_fresh_reading(tmp_path):
     assert not claude['credits'] and not gemini['credits']
 
 
+def test_used_percent_above_100_is_exhausted_not_unmeasured(tmp_path):
+    import sqlite3
+
+    from dashboard import hm_quota
+    now = time.time()
+    for index, (used, state) in enumerate([(101, 'exhausted'), (104.5, 'exhausted'), (-1, 'unknown'), ('50', 'unknown')]):
+        home = tmp_path / str(index)
+        home.mkdir()
+        reading = home / 'reading.json'
+        reading.write_text(json.dumps({'collected_at': now, 'providers': [
+            {'id': 'claude', 'status': 'ok', 'windows': [{'label': 'Week', 'used_percent': used, 'resets_at': now + 86400}]}]}))
+        (home / 'config.yaml').write_text('plugins: {entries: {hermes-metrics: {settings: {quota_file: ' + json.dumps(str(reading)) + '}}}}')
+        sub = hm_quota.calculate(home)['subscriptions'][0]
+        assert sub['state'] == state and not sub['mobilisable']
+        assert sub['windows'][0]['state'] == state
+        assert sub['windows'][0]['used_percent'] == (used if state == 'exhausted' else None)
+        if state == 'exhausted':
+            with sqlite3.connect(home / 'plugin-data/hermes-metrics/events.db') as db:
+                assert db.execute('SELECT used FROM quota_samples').fetchall() == [(used,)]
+
+
 def test_missing_quota_file_is_reported(tmp_path):
     (tmp_path / 'config.yaml').write_text('plugins: {entries: {hermes-metrics: {settings: {quota_file: /missing/quota.json}}}}')
     result = json.loads(subprocess.check_output([sys.executable, str(SCRIPT), '--home', str(tmp_path)], text=True))

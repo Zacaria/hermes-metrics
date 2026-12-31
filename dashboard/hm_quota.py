@@ -95,7 +95,7 @@ def sample(home, data, now, errors):
                 continue
             label, _, reset, _ = window_info(window)
             used = window.get('used_percent')
-            if label and reset is not None and reset > now and number(used) and 0 <= used <= 100:
+            if label and reset is not None and reset > now and number(used) and used >= 0:
                 rows.append((at, provider['id'], label, used, reset))
     if not rows:
         return
@@ -250,7 +250,7 @@ def _calculate(home):
                 continue
             label, scope, reset, length = window_info(raw)
             used = raw.get('used_percent')
-            if status != 'ok' or reset is None or reset <= now or not number(used) or not 0 <= used <= 100:
+            if status != 'ok' or reset is None or reset <= now or not number(used) or used < 0:
                 used = None
             estimates = dict.fromkeys(('linear', 'recent', 'habit', 'committed'))
             uncertainty = []
