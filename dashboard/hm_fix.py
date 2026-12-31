@@ -118,7 +118,7 @@ def state(home):
 def _matches(task, filters):
     model = filters.get('model')
     actual = task.get('model') or ''
-    return ((not model or model.lower() in actual.lower()) and
+    return ((not model or model.lower() == actual.lower()) and
             all(not filters.get(k) or task.get(k) == filters[k] for k in ('project', 'level', 'kind')))
 
 
