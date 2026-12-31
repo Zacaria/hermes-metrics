@@ -29,6 +29,34 @@ async function dimensions(width){
 }
 
 await run([
+  ...[[false,'en'],[true,'en'],[true,'fr']].map(([desktop,language])=>['hourly costs expose every value, '+(desktop?'desktop ':'web ')+language,async()=>{
+    const edit=(name,data)=>{if(name==='insights'){const day=data.period.start+86400;data.facts.rows=[[day,5,0,0,1000,500,0,0,1.25,0,1],[day,6,0,0,0,0,0,0,0,0,1],[day,7,0,0,1000,0,0,0,null,null,1]];}};
+    const {page,errors}=await makePage({desktop,language,width:390,server:{edit}});
+    try {
+      await open(page,(desktop?'/#/usage?':'/?')+'tab=costs&view=hours&days=7');
+      const fr=language==='fr',chart=page.locator('.hm-hours');
+      await chart.waitFor();
+      const snapshot=await chart.ariaSnapshot();
+      assert.match(snapshot,fr?/list "Heures"/:/list "Hours"/);
+      const items=chart.getByRole('listitem');
+      assert.equal(await items.count(),24);
+      const names=await items.evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-label')));
+      for(let hour=0;hour<24;hour++){
+        const time=String(hour).padStart(2,'0')+':00',name=names[hour];
+        assert(name.startsWith(time+' · '),name);
+        assert(snapshot.includes('listitem "'+name+'"'),name);
+      }
+      assert.equal(names[5],fr?'05:00 · coût : $1,25 · tokens : 1,5k':'05:00 · cost: $1.25 · tokens: 1.5K');
+      assert.equal(names[6],fr?'06:00 · coût : $0,00 · tokens : 0':'06:00 · cost: $0.00 · tokens: 0');
+      assert.equal(names[7],fr?'07:00 · coût : non mesuré · tokens : 1k':'07:00 · cost: not measured · tokens: 1K');
+      assert.equal(names[0],fr?'00:00 · coût : non mesuré · tokens : 0':'00:00 · cost: not measured · tokens: 0');
+      assert.equal(await items.nth(5).getAttribute('title'),fr?'05:00 · $1,25 · 1,5k tokens':'05:00 · $1.25 · 1.5K tokens');
+      assert.equal(await items.nth(5).getAttribute('tabindex'),'0');
+      assert.equal(await overflows(page),false);
+      assert.deepEqual(errors,[]);
+      console.log(snapshot);
+    } finally {await page.close();}
+  }]),
   ['selected buttons are readable',async()=>{const {page}=await makePage();try{await open(page);const found=await page.evaluate(contrast);assert(found.length>=2,'selected buttons');for(const b of found)assert(b.opaque&&b.ratio>=4.5,JSON.stringify(b));}finally{await page.close();}}],
   // The desktop app's card colour is a 5 % veil over the page: as a text colour it is invisible.
   ...[['light','#fcfcfc','#000','#171719'],['dark','#171719','#fff','#f2f2f2']].map(([theme,background,veil,text])=>['selected buttons are readable in the desktop app, '+theme,async()=>{const {page}=await makePage({desktop:true});try{await open(page,'/#/usage?days=7');await page.addStyleTag({content:`:root{--portal-page-background:${background};--ui-bg-card:color-mix(in srgb,${veil} 5%,transparent);--ui-text-primary:${text}}`});const found=await page.evaluate(contrast);assert(found.length>=2,'selected buttons');for(const b of found)assert(b.opaque&&b.ratio>=4.5,JSON.stringify(b));}finally{await page.close();}}]),
