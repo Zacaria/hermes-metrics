@@ -4,6 +4,8 @@ import sys
 import time
 from pathlib import Path
 
+import pytest
+
 SCRIPT = Path(__file__).resolve().parents[1] / 'dashboard/hm_quota.py'
 
 
@@ -108,7 +110,8 @@ def test_estimates_merge_profiles_and_exhausted_window(tmp_path, monkeypatch):
     assert sub['state'] == 'exhausted' and sub['limiting_window'] == '5 h' and not sub['mobilisable']
 
 
-def test_quota_http_validation(tmp_path):
+@pytest.fixture
+def client(tmp_path):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
@@ -118,13 +121,30 @@ def test_quota_http_validation(tmp_path):
     reading.write_text(json.dumps({'collected_at': now, 'providers': [{'id': 'claude', 'status': 'ok', 'windows': []}, {'id': 'grok', 'status': 'ok', 'windows': []}]}))
     (tmp_path / 'config.yaml').write_text('plugins: {entries: {hermes-metrics: {settings: {quota_file: ' + json.dumps(str(reading)) + '}}}}')
     app = FastAPI(); app.include_router(router)
-    client = TestClient(app)
+    return TestClient(app, raise_server_exceptions=False)
+
+
+def test_quota_http_validation(client):
     assert client.get('/quota').status_code == 200
     for percent in (True, '10', -1, 101):
         assert client.post('/quota/reserve', json={'subscription': 'claude', 'percent': percent}).status_code == 422
     for ident in ('unknown', 'grok'):
         assert client.post('/quota/reserve', json={'subscription': ident, 'percent': 10}).status_code == 404
     assert client.post('/quota/reserve', json={'subscription': 'claude', 'percent': 20}).json()['subscriptions'][0]['reserve_percent'] == 20
+
+
+@pytest.mark.parametrize('damaged', [b'not json', b'[]'])
+def test_cannot_save_over_damaged_reserves(tmp_path, client, damaged):
+    path = tmp_path / 'plugin-data/hermes-metrics/reserves.json'
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(damaged)
+
+    response = client.post('/quota/reserve', json={'subscription': 'claude', 'percent': 20})
+
+    assert response.status_code == 503
+    assert 'reserves.json' in response.json()['detail']
+    assert path.read_bytes() == damaged
+
 
 def test_garbled_window_timestamp_does_not_crash(tmp_path):
     from dashboard import hm_quota

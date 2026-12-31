@@ -24,7 +24,7 @@ Task columns: `kind` (`card`, `subagent`, `chat`), `profile`, `title`, `model`, 
 
 ## `GET quota` and `POST quota/reserve`
 
-`GET quota` computes the [quota signal](quota-signal.md) synchronously. `POST quota/reserve` accepts `{"subscription":"claude","percent":15}` and returns the new signal. Percent must be a strict integer from 0 to 100 (otherwise 422); unknown or view-only subscriptions return 404.
+`GET quota` computes the [quota signal](quota-signal.md) synchronously. `POST quota/reserve` accepts `{"subscription":"claude","percent":15}` and returns the new signal. Percent must be a strict integer from 0 to 100 (otherwise 422); unknown or view-only subscriptions return 404. If the saved `reserves.json` cannot be read as a JSON object, the request returns 503 with `{"detail":"Cannot read reserves.json"}` and leaves the file unchanged.
 
 ## `GET insights?days=7`
 

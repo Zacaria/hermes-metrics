@@ -190,6 +190,10 @@ def reserves(home, errors):
         return {}
 
 
+class ReserveFileError(ValueError):
+    """The saved reserves could not be read before an update."""
+
+
 def set_reserve(home, ident, percent):
     if type(percent) is not int or not 0 <= percent <= 100:
         raise ValueError('invalid percent')
@@ -199,7 +203,7 @@ def set_reserve(home, ident, percent):
         raise KeyError(ident)
     values = reserves(home, errors)
     if errors:
-        raise ValueError(errors[0])
+        raise ReserveFileError(errors[0])
     values[ident] = percent
     path = Path(home) / 'plugin-data/hermes-metrics/reserves.json'
     path.parent.mkdir(parents=True, exist_ok=True)
