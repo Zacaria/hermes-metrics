@@ -11,7 +11,7 @@ Tokens and API-equivalent cost per model, project, day and task, inside [Hermes 
 ![Hermes plugin](https://img.shields.io/badge/Hermes-plugin-ffe6cb?labelColor=041c1c)
 ![licence](https://img.shields.io/badge/licence-MIT-ffe6cb?labelColor=041c1c)
 
-[Install](#install) · [Features](#features) · [Video](docs/usage-demo.mp4) · [How it is calculated](docs/measures.md) · [API](docs/api.md) · [Data and network](#what-usage-reads-writes-and-calls)
+[Install](#install) · [Features](#features) · [Video](docs/usage-demo.mp4) · [How it is calculated](docs/measures.md) · [Settings](docs/configuration.md) · [API](docs/api.md) · [Data and network](#what-usage-reads-writes-and-calls)
 
 <a href="docs/usage-demo.mp4"><img src="docs/img/demo.gif" alt="Usage in motion: zooming on a day of spend, then the table of models by task level. Opens the full video." width="100%"></a>
 
