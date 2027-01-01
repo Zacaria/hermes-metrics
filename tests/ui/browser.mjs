@@ -12,6 +12,32 @@ const version = JSON.parse(readFileSync(new URL('../../dashboard/manifest.json',
 const utc = (...parts) => Date.UTC(...parts)/1000;
 
 await run([
+ ...[false,true].map(desktop=>['CSV download includes all sorted matches in '+(desktop?'desktop':'dashboard'),async()=>{
+   const edit=(name,data)=>{
+     if(name!=='summary')return;
+     data.tasks=Array.from({length:13},(_,i)=>{
+       const row=[...data.tasks[0]],set=(field,value)=>{row[data.task_columns.indexOf(field)]=value;};
+       set('title',i===12?'excluded':i===11?'=sample, "quoted"\nline':'sample '+i);
+       set('tokens',i);set('cost_usd',null);set('tool_calls',0);set('session_id','id-'+i);
+       return row;
+     });
+   };
+   const {page,errors}=await makePage({desktop,server:{edit}});
+   try{
+     await open(page,(desktop?'/?host=keep#/usage?':'/?')+'tab=tasks&days=7&sort=tokens&dir=desc&q=sample');
+     const pending=page.waitForEvent('download');
+     await page.getByRole('button',{name:'Export CSV'}).click();
+     const file=await pending;
+     assert.equal(file.suggestedFilename(),'usage-tasks-7d.csv');
+     const [header,...rows]=readFileSync(await file.path(),'utf8').trimEnd().split('\r\n');
+     assert.equal(header,'started_at,kind,profile,project,title,model,level,active_s,tool_calls,api_calls,tokens,cost_usd,card_id,session_id');
+     assert.equal(rows.length,12);
+     assert.ok(rows[0].includes('"\'=sample, ""quoted""\nline"'));
+     assert.match(rows[0],/Z,chat,.*?,0,6,11,,,id-11$/s);
+     assert.ok(rows.every((row,i)=>row.endsWith(',id-'+(11-i))));
+     assert.deepEqual(errors,[]);
+   }finally{await page.close();}
+ }]),
  ['Costs is the default of six views',async()=>{const {page,errors}=await makePage();try{await open(page);assert.equal(await page.getByRole('tab').count(),6);await selected(page,'Costs');assert.equal(await page.locator('h1:visible').textContent(),'Usagev'+version);for(const [tab,question] of tabs){await tabButton(page,tab).click();assert.equal(await page.getByRole('heading',{level:2}).innerText(),question);assert.equal(await page.locator('#hm-panel summary').filter({hasText:'How it is calculated'}).count(),1);}assert.deepEqual(errors,[]);}finally{await page.close();}}],
  ['sub-view URL and browser history',async()=>{const {page}=await makePage();try{await open(page);await tabButton(page,'Tasks').click();await page.getByRole('button',{name:'Timeline',exact:true}).click();assert.equal(params(page).get('view'),'timeline');await page.goBack();await pressed(page,'List');await page.goBack();await selected(page,'Costs');}finally{await page.close();}}],
  ['unknown tab falls back to Costs',async()=>{const {page}=await makePage();try{await open(page,'/?tab=unknown');await selected(page,'Costs');}finally{await page.close();}}],
