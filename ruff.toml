@@ -1,3 +1,5 @@
+line-length = 120
+
 [lint.per-file-ignores]
 # Hermes loads the root plugin as a package; the checkout directory is not a Python module name.
 "./__init__.py" = ["N999"]

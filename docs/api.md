@@ -6,19 +6,19 @@ Both main routes answer at once with the last stored result. `warming: true` mea
 
 ## `GET summary?days=7`
 
-| Field | Content |
-|---|---|
-| `contract`, `profiles`, `generated_at`, `warming`, `failure`, `errors` | see above; `contract` is `"1"` |
-| `timezone` | IANA name used for days and hours |
-| `period` | `days`, `start`, `end` |
-| `thresholds` | level thresholds: `tools`, `minutes`, `calls`, each `[medium, hard]` |
-| `overview` | `tokens` {`total`, `input`, `output`, `cache_read`, `cache_write`}, `cost_usd`, `tasks` |
-| `models[]` | `model`, `provider`, `billing` (`included`, `billed`, `unknown`), `sessions`, `calls`, `tokens`, `cost_usd`, `pricing_known` |
-| `origins[]` | `provider`, `model`, `origin`, `calls`, `input`, `cache_read`, `cache_write`, `output`; origins are conversation, notification, card, subagent, auxiliary, scheduled or unclassified |
-| `levels_total` | number of tasks per level: `simple`, `medium`, `hard` |
-| `projects[]` | `name`, `hermes_project`, `cost_usd`, `tokens`, `tasks`, `levels` |
-| `task_columns`, `tasks` | column names, then one array per task started in the period |
-| `calls` | exact call times from `events.db`: `since`, `bucket_s`, `models`, `points` as `[time, [tokens per model]]` |
+| Field                                                                  | Content                                                                                                                                                                              |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `contract`, `profiles`, `generated_at`, `warming`, `failure`, `errors` | see above; `contract` is `"1"`                                                                                                                                                       |
+| `timezone`                                                             | IANA name used for days and hours                                                                                                                                                    |
+| `period`                                                               | `days`, `start`, `end`                                                                                                                                                               |
+| `thresholds`                                                           | level thresholds: `tools`, `minutes`, `calls`, each `[medium, hard]`                                                                                                                 |
+| `overview`                                                             | `tokens` {`total`, `input`, `output`, `cache_read`, `cache_write`}, `cost_usd`, `tasks`                                                                                              |
+| `models[]`                                                             | `model`, `provider`, `billing` (`included`, `billed`, `unknown`), `sessions`, `calls`, `tokens`, `cost_usd`, `pricing_known`                                                         |
+| `origins[]`                                                            | `provider`, `model`, `origin`, `calls`, `input`, `cache_read`, `cache_write`, `output`; origins are conversation, notification, card, subagent, auxiliary, scheduled or unclassified |
+| `levels_total`                                                         | number of tasks per level: `simple`, `medium`, `hard`                                                                                                                                |
+| `projects[]`                                                           | `name`, `hermes_project`, `cost_usd`, `tokens`, `tasks`, `levels`                                                                                                                    |
+| `task_columns`, `tasks`                                                | column names, then one array per task started in the period                                                                                                                          |
+| `calls`                                                                | exact call times from `events.db`: `since`, `bucket_s`, `models`, `points` as `[time, [tokens per model]]`                                                                           |
 
 Task columns: `kind` (`card`, `subagent`, `chat`), `profile`, `title`, `model`, `level`, `started_at`, `ended_at`, `running`, `active_s`, `tokens`, `cost_usd`, `project`, `board`, `card_id`, `session_id`, `tool_calls`, `api_calls`. In the UI, click the card number to copy its full ID for Kanban search.
 
@@ -28,13 +28,13 @@ Task columns: `kind` (`card`, `subagent`, `chat`), `profile`, `title`, `model`, 
 
 ## `GET insights?days=7`
 
-| Field | Content |
-|---|---|
-| `contract`, `profiles`, `timezone`, `period`, `generated_at`, `warming`, `failure`, `errors` | as above |
-| `facts` | 370 days of usage per day, hour, model and project: `columns`, `models`, `projects`, `rows` (model and project are indexes) |
-| `sessions[]` | Only sessions that started sub-agents: `session_id`, `title`, `profile`, `source`, `model`, `project`, `started_at`, `own_cost_usd`, `subagents_cost_usd`, `subagents`, `total_cost_usd`, `tokens` |
-| `leads[]` | `id`, stable `key` (id and sorted filter values), `text`, `action`, `gain_usd`, `filter` (any of `model`, `project`, `level`, `kind`) |
-| `fix` | `null` when unavailable, otherwise `assignee` and `cards` keyed by finding key, with `board`, `card_id`, `status`; computed on every request |
+| Field                                                                                        | Content                                                                                                                                                                                            |
+| -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `contract`, `profiles`, `timezone`, `period`, `generated_at`, `warming`, `failure`, `errors` | as above                                                                                                                                                                                           |
+| `facts`                                                                                      | 370 days of usage per day, hour, model and project: `columns`, `models`, `projects`, `rows` (model and project are indexes)                                                                        |
+| `sessions[]`                                                                                 | Only sessions that started sub-agents: `session_id`, `title`, `profile`, `source`, `model`, `project`, `started_at`, `own_cost_usd`, `subagents_cost_usd`, `subagents`, `total_cost_usd`, `tokens` |
+| `leads[]`                                                                                    | `id`, stable `key` (id and sorted filter values), `text`, `action`, `gain_usd`, `filter` (any of `model`, `project`, `level`, `kind`)                                                              |
+| `fix`                                                                                        | `null` when unavailable, otherwise `assignee` and `cards` keyed by finding key, with `board`, `card_id`, `status`; computed on every request                                                       |
 
 Up to five leads are returned: positive `gain_usd` values first in descending order, followed by unquantified observations ordered by money at stake. `gain_usd: null` is not a saving estimate. Lead ids: `simple-on-expensive-model`, `cache-writes`, `cache-reuse`, `cost-per-million`, `dominant-project`, `subagents`.
 

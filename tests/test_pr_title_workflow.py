@@ -23,14 +23,15 @@ class PullRequestTitleTest(unittest.TestCase):
             "feat:   ": False,
             "feat:no space": False,
             "feat: valid\nsecond line": False,
-            'feat: $(exit 17)': True,
-            '$(exit 17): injected': False,
+            "feat: $(exit 17)": True,
+            "$(exit 17): injected": False,
         }
         for title, expected in cases.items():
             with self.subTest(title=title):
                 result = subprocess.run(
                     ["bash", "-e", "-c", script],
-                    check=False, env={**os.environ, "PR_TITLE": title},
+                    check=False,
+                    env={**os.environ, "PR_TITLE": title},
                     capture_output=True,
                     text=True,
                 )

@@ -1,330 +1,327 @@
 {
- "contract": "1",
- "profiles": [
-  "atlas",
-  "birch"
- ],
- "generated_at": 1797602400,
- "warming": false,
- "failure": null,
- "errors": [],
- "timezone": "Europe/Paris",
- "period": {
-  "days": 7,
-  "start": 1796997600,
-  "end": 1797602400
- },
- "since": 1797174000,
- "alert": {
-  "enabled": true,
-  "percent": 10,
-  "min_sessions": 5
- },
- "agents": [
-  {
-   "profile": "atlas",
-   "threshold": {
+  "contract": "1",
+  "profiles": ["atlas", "birch"],
+  "generated_at": 1797602400,
+  "warming": false,
+  "failure": null,
+  "errors": [],
+  "timezone": "Europe/Paris",
+  "period": {
+    "days": 7,
+    "start": 1796997600,
+    "end": 1797602400
+  },
+  "since": 1797174000,
+  "alert": {
     "enabled": true,
-    "percent": 85,
-    "tokens": 400000
-   },
-   "sessions": 123,
-   "average": 40016,
-   "cached_share": 0.56,
-   "compactions": 7,
-   "change": {
-    "type": "card",
-    "current": 48000,
-    "previous": 41400,
-    "percent": 16,
-    "sessions": 12,
-    "previous_sessions": 80,
-    "rise": true,
-    "cause": {
-     "kind": "skill",
-     "label": "release-checklist",
-     "tokens": 5200
-    }
-   },
-   "types": [
+    "percent": 10,
+    "min_sessions": 5
+  },
+  "agents": [
     {
-     "type": "card",
-     "sessions": 92,
-     "average": 47300,
-     "cached_share": 0.61,
-     "causes": [
-      {
-       "key": "instructions:Instructions",
-       "kind": "instructions",
-       "label": "Instructions",
-       "tokens": 9000,
-       "path": null
+      "profile": "atlas",
+      "threshold": {
+        "enabled": true,
+        "percent": 85,
+        "tokens": 400000
       },
-      {
-       "key": "tools:Tools",
-       "kind": "tools",
-       "label": "Tools",
-       "tokens": 14000,
-       "path": null
+      "sessions": 123,
+      "average": 40016,
+      "cached_share": 0.56,
+      "compactions": 7,
+      "change": {
+        "type": "card",
+        "current": 48000,
+        "previous": 41400,
+        "percent": 16,
+        "sessions": 12,
+        "previous_sessions": 80,
+        "rise": true,
+        "cause": {
+          "kind": "skill",
+          "label": "release-checklist",
+          "tokens": 5200
+        }
       },
-      {
-       "key": "skill:release-checklist",
-       "kind": "skill",
-       "label": "release-checklist",
-       "tokens": 6200,
-       "path": "/home/fiction/.hermes/profiles/atlas/skills/software-development/release-checklist/SKILL.md"
-      },
-      {
-       "key": "catalog:Skills",
-       "kind": "catalog",
-       "label": "Skills",
-       "tokens": 5100,
-       "path": null
-      },
-      {
-       "key": "mcp:fiction-tracker",
-       "kind": "mcp",
-       "label": "fiction-tracker",
-       "tokens": 3900,
-       "path": null
-      },
-      {
-       "key": "memory:Memory",
-       "kind": "memory",
-       "label": "Memory",
-       "tokens": 2100,
-       "path": null
-      },
-      {
-       "key": "file:AGENTS.md",
-       "kind": "file",
-       "label": "AGENTS.md",
-       "tokens": 1500,
-       "path": "/srv/fiction/lantern/AGENTS.md"
-      },
-      {
-       "key": "message:Message",
-       "kind": "message",
-       "label": "Message",
-       "tokens": 900,
-       "path": null
-      },
-      {
-       "key": "injected:Injected",
-       "kind": "injected",
-       "label": "Injected",
-       "tokens": 300,
-       "path": null
-      }
-     ],
-     "unattributed": 4300,
-     "change": {
-      "type": "card",
-      "current": 48000,
-      "previous": 41400,
-      "percent": 16,
-      "sessions": 12,
-      "previous_sessions": 80,
-      "rise": true,
-      "cause": {
-       "kind": "skill",
-       "label": "release-checklist",
-       "tokens": 5200
-      }
-     },
-     "days": [
-      {
-       "day": "2026-12-15",
-       "sessions": 3,
-       "average": 46700,
-       "cached_share": 0.61
-      },
-      {
-       "day": "2026-12-16",
-       "sessions": 4,
-       "average": 47000,
-       "cached_share": 0.61
-      },
-      {
-       "day": "2026-12-17",
-       "sessions": 5,
-       "average": 47300,
-       "cached_share": 0.61
-      },
-      {
-       "day": "2026-12-18",
-       "sessions": 6,
-       "average": 47600,
-       "cached_share": 0.61
-      }
-     ]
+      "types": [
+        {
+          "type": "card",
+          "sessions": 92,
+          "average": 47300,
+          "cached_share": 0.61,
+          "causes": [
+            {
+              "key": "instructions:Instructions",
+              "kind": "instructions",
+              "label": "Instructions",
+              "tokens": 9000,
+              "path": null
+            },
+            {
+              "key": "tools:Tools",
+              "kind": "tools",
+              "label": "Tools",
+              "tokens": 14000,
+              "path": null
+            },
+            {
+              "key": "skill:release-checklist",
+              "kind": "skill",
+              "label": "release-checklist",
+              "tokens": 6200,
+              "path": "/home/fiction/.hermes/profiles/atlas/skills/software-development/release-checklist/SKILL.md"
+            },
+            {
+              "key": "catalog:Skills",
+              "kind": "catalog",
+              "label": "Skills",
+              "tokens": 5100,
+              "path": null
+            },
+            {
+              "key": "mcp:fiction-tracker",
+              "kind": "mcp",
+              "label": "fiction-tracker",
+              "tokens": 3900,
+              "path": null
+            },
+            {
+              "key": "memory:Memory",
+              "kind": "memory",
+              "label": "Memory",
+              "tokens": 2100,
+              "path": null
+            },
+            {
+              "key": "file:AGENTS.md",
+              "kind": "file",
+              "label": "AGENTS.md",
+              "tokens": 1500,
+              "path": "/srv/fiction/lantern/AGENTS.md"
+            },
+            {
+              "key": "message:Message",
+              "kind": "message",
+              "label": "Message",
+              "tokens": 900,
+              "path": null
+            },
+            {
+              "key": "injected:Injected",
+              "kind": "injected",
+              "label": "Injected",
+              "tokens": 300,
+              "path": null
+            }
+          ],
+          "unattributed": 4300,
+          "change": {
+            "type": "card",
+            "current": 48000,
+            "previous": 41400,
+            "percent": 16,
+            "sessions": 12,
+            "previous_sessions": 80,
+            "rise": true,
+            "cause": {
+              "kind": "skill",
+              "label": "release-checklist",
+              "tokens": 5200
+            }
+          },
+          "days": [
+            {
+              "day": "2026-12-15",
+              "sessions": 3,
+              "average": 46700,
+              "cached_share": 0.61
+            },
+            {
+              "day": "2026-12-16",
+              "sessions": 4,
+              "average": 47000,
+              "cached_share": 0.61
+            },
+            {
+              "day": "2026-12-17",
+              "sessions": 5,
+              "average": 47300,
+              "cached_share": 0.61
+            },
+            {
+              "day": "2026-12-18",
+              "sessions": 6,
+              "average": 47600,
+              "cached_share": 0.61
+            }
+          ]
+        },
+        {
+          "type": "chat",
+          "sessions": 31,
+          "average": 18400,
+          "cached_share": 0.4,
+          "causes": [
+            {
+              "key": "instructions:Instructions",
+              "kind": "instructions",
+              "label": "Instructions",
+              "tokens": 9000,
+              "path": null
+            },
+            {
+              "key": "tools:Tools",
+              "kind": "tools",
+              "label": "Tools",
+              "tokens": 11000,
+              "path": null
+            },
+            {
+              "key": "message:Message",
+              "kind": "message",
+              "label": "Message",
+              "tokens": 200,
+              "path": null
+            }
+          ],
+          "unattributed": -1800,
+          "change": null,
+          "days": [
+            {
+              "day": "2026-12-15",
+              "sessions": 3,
+              "average": 17800,
+              "cached_share": 0.4
+            },
+            {
+              "day": "2026-12-16",
+              "sessions": 4,
+              "average": 18100,
+              "cached_share": 0.4
+            },
+            {
+              "day": "2026-12-17",
+              "sessions": 5,
+              "average": 18400,
+              "cached_share": 0.4
+            },
+            {
+              "day": "2026-12-18",
+              "sessions": 6,
+              "average": 18700,
+              "cached_share": 0.4
+            }
+          ]
+        }
+      ]
     },
     {
-     "type": "chat",
-     "sessions": 31,
-     "average": 18400,
-     "cached_share": 0.4,
-     "causes": [
-      {
-       "key": "instructions:Instructions",
-       "kind": "instructions",
-       "label": "Instructions",
-       "tokens": 9000,
-       "path": null
+      "profile": "birch",
+      "threshold": {
+        "enabled": true,
+        "percent": 50,
+        "tokens": null
       },
-      {
-       "key": "tools:Tools",
-       "kind": "tools",
-       "label": "Tools",
-       "tokens": 11000,
-       "path": null
-      },
-      {
-       "key": "message:Message",
-       "kind": "message",
-       "label": "Message",
-       "tokens": 200,
-       "path": null
-      }
-     ],
-     "unattributed": -1800,
-     "change": null,
-     "days": [
-      {
-       "day": "2026-12-15",
-       "sessions": 3,
-       "average": 17800,
-       "cached_share": 0.4
-      },
-      {
-       "day": "2026-12-16",
-       "sessions": 4,
-       "average": 18100,
-       "cached_share": 0.4
-      },
-      {
-       "day": "2026-12-17",
-       "sessions": 5,
-       "average": 18400,
-       "cached_share": 0.4
-      },
-      {
-       "day": "2026-12-18",
-       "sessions": 6,
-       "average": 18700,
-       "cached_share": 0.4
-      }
-     ]
+      "sessions": 18,
+      "average": 17000,
+      "cached_share": 0.12,
+      "compactions": 0,
+      "change": null,
+      "types": [
+        {
+          "type": "scheduled",
+          "sessions": 18,
+          "average": 17000,
+          "cached_share": 0.12,
+          "causes": [
+            {
+              "key": "instructions:Instructions",
+              "kind": "instructions",
+              "label": "Instructions",
+              "tokens": 9000,
+              "path": null
+            },
+            {
+              "key": "tools:Tools",
+              "kind": "tools",
+              "label": "Tools",
+              "tokens": 6000,
+              "path": null
+            },
+            {
+              "key": "message:Message",
+              "kind": "message",
+              "label": "Message",
+              "tokens": 700,
+              "path": null
+            }
+          ],
+          "unattributed": 1300,
+          "change": null,
+          "days": [
+            {
+              "day": "2026-12-15",
+              "sessions": 3,
+              "average": 16400,
+              "cached_share": 0.12
+            },
+            {
+              "day": "2026-12-16",
+              "sessions": 4,
+              "average": 16700,
+              "cached_share": 0.12
+            },
+            {
+              "day": "2026-12-17",
+              "sessions": 5,
+              "average": 17000,
+              "cached_share": 0.12
+            },
+            {
+              "day": "2026-12-18",
+              "sessions": 6,
+              "average": 17300,
+              "cached_share": 0.12
+            }
+          ]
+        }
+      ]
     }
-   ]
-  },
-  {
-   "profile": "birch",
-   "threshold": {
-    "enabled": true,
-    "percent": 50,
-    "tokens": null
-   },
-   "sessions": 18,
-   "average": 17000,
-   "cached_share": 0.12,
-   "compactions": 0,
-   "change": null,
-   "types": [
-    {
-     "type": "scheduled",
-     "sessions": 18,
-     "average": 17000,
-     "cached_share": 0.12,
-     "causes": [
-      {
-       "key": "instructions:Instructions",
-       "kind": "instructions",
-       "label": "Instructions",
-       "tokens": 9000,
-       "path": null
-      },
-      {
-       "key": "tools:Tools",
-       "kind": "tools",
-       "label": "Tools",
-       "tokens": 6000,
-       "path": null
-      },
-      {
-       "key": "message:Message",
-       "kind": "message",
-       "label": "Message",
-       "tokens": 700,
-       "path": null
-      }
-     ],
-     "unattributed": 1300,
-     "change": null,
-     "days": [
-      {
-       "day": "2026-12-15",
-       "sessions": 3,
-       "average": 16400,
-       "cached_share": 0.12
-      },
-      {
-       "day": "2026-12-16",
-       "sessions": 4,
-       "average": 16700,
-       "cached_share": 0.12
-      },
-      {
-       "day": "2026-12-17",
-       "sessions": 5,
-       "average": 17000,
-       "cached_share": 0.12
-      },
-      {
-       "day": "2026-12-18",
-       "sessions": 6,
-       "average": 17300,
-       "cached_share": 0.12
-      }
-     ]
-    }
-   ]
-  }
- ],
- "compactions": {
-  "cards": [
-   {
-    "profile": "atlas",
-    "card_id": "t_4f2a91c07b3d",
-    "title": "Move the lantern catalogue to the new shelf layout and check every page",
-    "count": 5,
-    "sessions": 2
-   },
-   {
-    "profile": "atlas",
-    "card_id": "t_9c0e5512aa84",
-    "title": "Tidy the fictional newsletter",
-    "count": 1,
-    "sessions": 1
-   }
   ],
-  "conversations": [
-   {
-    "profile": "atlas",
-    "session_id": "fiction-session-1",
-    "title": "Planning the spring release of a made-up app",
-    "type": "chat",
-    "card_id": null,
-    "count": 3
-   },
-   {
-    "profile": "atlas",
-    "session_id": "fiction-session-2",
-    "title": "Move the lantern catalogue",
-    "type": "card",
-    "card_id": "t_4f2a91c07b3d",
-    "count": 4
-   }
-  ]
- }
+  "compactions": {
+    "cards": [
+      {
+        "profile": "atlas",
+        "card_id": "t_4f2a91c07b3d",
+        "title": "Move the lantern catalogue to the new shelf layout and check every page",
+        "count": 5,
+        "sessions": 2
+      },
+      {
+        "profile": "atlas",
+        "card_id": "t_9c0e5512aa84",
+        "title": "Tidy the fictional newsletter",
+        "count": 1,
+        "sessions": 1
+      }
+    ],
+    "conversations": [
+      {
+        "profile": "atlas",
+        "session_id": "fiction-session-1",
+        "title": "Planning the spring release of a made-up app",
+        "type": "chat",
+        "card_id": null,
+        "count": 3
+      },
+      {
+        "profile": "atlas",
+        "session_id": "fiction-session-2",
+        "title": "Move the lantern catalogue",
+        "type": "card",
+        "card_id": "t_4f2a91c07b3d",
+        "count": 4
+      }
+    ]
+  }
 }

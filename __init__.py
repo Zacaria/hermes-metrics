@@ -1,4 +1,5 @@
 """Hermes lifecycle integration. The hook records metadata, never prompts."""
+
 from hermes_sdk import Plugin, model
 
 try:
@@ -22,29 +23,37 @@ def setup(ctx):
         if recorders.get(home) is recorder:
             recorders.pop(home)
         recorder.close()
+
     ctx.on_cleanup(cleanup)
 
 
 @plugin.on(model.request.finished)
 def api(ctx, event):
     try:
-        recorders[home_path(ctx.services.profile_home)].api_call(**{k: getattr(event, k) for k in ('session_id', 'model', 'provider', 'ended_at', 'api_duration', 'finish_reason')},
-                          usage=event.usage, profile=ctx.services.profile)
+        recorders[home_path(ctx.services.profile_home)].api_call(
+            **{
+                k: getattr(event, k)
+                for k in ("session_id", "model", "provider", "ended_at", "api_duration", "finish_reason")
+            },
+            usage=event.usage,
+            profile=ctx.services.profile,
+        )
     except Exception:  # noqa: BLE001, S110 - metrics hooks and URL fallback must not interrupt the host
         pass
 
 
-@plugin.command('usage-dashboard', 'Open the Usage dashboard')
+@plugin.command("usage-dashboard", "Open the Usage dashboard")
 def command(ctx, args):
     try:
         config = hm_context.summary.read_config(home_path(ctx.services.profile_home))
-        url = (config.get('webapp') or {}).get('public_url') or 'http://127.0.0.1:9119'
-        return str(url).rstrip('/') + '/usage'
+        url = (config.get("webapp") or {}).get("public_url") or "http://127.0.0.1:9119"
+        return str(url).rstrip("/") + "/usage"
     except Exception:  # noqa: BLE001 - metrics hooks and URL fallback must not interrupt the host
-        return 'http://127.0.0.1:9119/usage'
+        return "http://127.0.0.1:9119/usage"
 
 
-if hasattr(plugin, 'idle_task'):
-    @plugin.idle_task('context-alert', interval_hours=1, min_idle_hours=0)
+if hasattr(plugin, "idle_task"):
+
+    @plugin.idle_task("context-alert", interval_hours=1, min_idle_hours=0)
     def context_alert(services, run):
         return hm_context.check_alert(home_path(services.profile_home))
