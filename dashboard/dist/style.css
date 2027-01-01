@@ -39,19 +39,19 @@
 .hm-root summary {
   touch-action: manipulation;
 }
-.hm-root button:focus-visible,
-.hm-root a:focus-visible,
-.hm-root summary:focus-visible,
-.hm-root [role="tabpanel"]:focus-visible {
-  outline: 2px solid var(--dt-primary-solid, var(--ui-accent, var(--midground, var(--foreground))));
-  outline-offset: 3px;
-}
 .hm-root a {
   color: var(--ui-text-primary, var(--midground, var(--foreground)));
   text-underline-offset: 3px;
 }
 .hm-root button {
   color: inherit;
+}
+.hm-root button:focus-visible,
+.hm-root a:focus-visible,
+.hm-root summary:focus-visible,
+.hm-root [role="tabpanel"]:focus-visible {
+  outline: 2px solid var(--dt-primary-solid, var(--ui-accent, var(--midground, var(--foreground))));
+  outline-offset: 3px;
 }
 .hm-root .hm-header {
   display: flex;
@@ -568,6 +568,15 @@
   transform: translateX(-50%);
   white-space: nowrap;
 }
+.hm-root .hm-gantt-row > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hm-root .hm-q-source > span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .hm-root .hm-x-axis span:first-child {
   transform: none;
 }
@@ -584,11 +593,6 @@
 .hm-root .hm-gantt-row {
   grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
   height: 22px;
-}
-.hm-root .hm-gantt-row > span {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .hm-root .hm-gantt-track {
   height: 18px;
@@ -646,6 +650,7 @@
 .hm-root .hm-zoom {
   align-items: center;
 }
+/* biome-ignore lint/style/noDescendingSpecificity: moving above .hm-x-axis span:first-child would reorder it against .hm-static small (equal specificity, shared property) */
 .hm-root .hm-zoom > span {
   margin-right: auto;
 }
@@ -673,11 +678,13 @@
 .hm-root .hm-figures {
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
 }
+/* biome-ignore lint/style/noDescendingSpecificity: moving above .hm-figure:hover would reorder it against .hm-box (equal specificity, shared property) */
 .hm-root .hm-figure {
   min-height: 100px;
   padding: 12px;
   gap: 4px;
 }
+/* biome-ignore lint/style/noDescendingSpecificity: moving above .hm-x-axis span:first-child would reorder it against .hm-static small (equal specificity, shared property) */
 .hm-root .hm-figure > span {
   font-size: 12px;
   font-weight: 400;
@@ -861,6 +868,7 @@
   border-radius: 4px;
   background: color-mix(in srgb, var(--midground, var(--foreground)) 12%, transparent);
 }
+/* biome-ignore lint/style/noDescendingSpecificity: moving above .hm-x-axis span:first-child would reorder it against .hm-model-legend button (equal specificity, shared property) */
 .hm-root .hm-task-track span {
   background: var(--ui-accent, var(--midground, var(--foreground)));
 }
@@ -948,6 +956,7 @@
 .hm-root .hm-task-filters input {
   min-height: 32px;
 }
+/* biome-ignore lint/style/noDescendingSpecificity: moving above .hm-zoom .hm-period would reorder it against .hm-gantt-controls (equal specificity, shared property) */
 .hm-root .hm-period {
   display: flex;
   gap: 3px;
@@ -1051,6 +1060,7 @@
   justify-content: end;
   min-width: 0;
 }
+/* biome-ignore lint/style/noDescendingSpecificity: moving above .hm-x-axis span:first-child would reorder it against .hm-static small (equal specificity, shared property) */
 .hm-root .hm-hours span {
   display: block;
   min-height: 2px;
@@ -1076,9 +1086,13 @@
   border: 0;
   background: transparent;
 }
+.hm-root .hm-panel > div > h2 {
+  font-size: 22px;
+  margin: 8px 0 3px;
+}
+.hm-root .hm-panel > div > div > h2,
 .hm-root .hm-panel .hm-section > h2,
-.hm-root .hm-panel .hm-section > div > h2,
-.hm-root .hm-panel > div > div > h2 {
+.hm-root .hm-panel .hm-section > div > h2 {
   font-size: 16px;
   margin: 8px 0;
 }
@@ -1548,6 +1562,7 @@
 .hm-root .hm-cal-weekdays:before {
   content: "";
 }
+/* biome-ignore lint/style/noDescendingSpecificity: moving above .hm-x-axis span:first-child would reorder it against .hm-static small (equal specificity, shared property) */
 .hm-root .hm-cal-weekdays span {
   line-height: 1;
 }
@@ -1783,14 +1798,12 @@
   border-radius: 6px;
   background: var(--hm-card);
 }
+/* biome-ignore lint/style/noDescendingSpecificity: moving above .hm-x-axis span:first-child would reorder it against .hm-tabs button (equal specificity, shared property) */
 .hm-root .hm-alert span,
 .hm-root .hm-empty p {
   flex: 1;
 }
-.hm-root .hm-panel > div > h2 {
-  font-size: 22px;
-  margin: 8px 0 3px;
-}
+/* biome-ignore lint/style/noDescendingSpecificity: moving above .hm-panel .hm-y-axis would reorder it against .hm-level (equal specificity, shared property) */
 .hm-root .hm-y-axis,
 .hm-root .hm-x-axis,
 .hm-root .hm-gantt-axis,
@@ -2068,6 +2081,7 @@
   color: var(--hm-soft);
   font: 12px / 1.2 var(--hm-mono);
 }
+/* biome-ignore lint/style/noDescendingSpecificity: moving above .hm-x-axis span:first-child would reorder it against .hm-static small (equal specificity, shared property) */
 .hm-root .hm-level-counts > span {
   display: flex;
   align-items: center;
@@ -2106,6 +2120,7 @@
   gap: 8px;
   margin-top: 6px;
 }
+/* biome-ignore lint/style/noDescendingSpecificity: moving above .hm-x-axis span:first-child would reorder it against .hm-static small (equal specificity, shared property) */
 .hm-root .hm-rack-figures > span {
   display: grid;
 }
@@ -2229,6 +2244,7 @@
   color: var(--hm-soft);
   font-size: 12px;
 }
+/* biome-ignore lint/style/noDescendingSpecificity: moving above .hm-lead-content small:not(:first-child) would reorder it against .hm-lead-gain (equal specificity, shared property) */
 .hm-root .hm-lead-gain small,
 .hm-root .hm-lead-actions {
   grid-column: 1 / -1;
@@ -2297,6 +2313,7 @@
   cursor: copy;
   white-space: nowrap;
 }
+/* biome-ignore lint/style/noDescendingSpecificity: moving above .hm-x-axis span:first-child would reorder it against .hm-task-filters label (equal specificity, shared property) */
 .hm-root .hm-card-id span {
   min-width: 6ch;
   text-align: left;
@@ -2330,17 +2347,20 @@
 .hm-root .hm-fix-running svg {
   color: var(--hm-accent);
 }
+/* biome-ignore-start lint/style/noDescendingSpecificity: moving above .hm-x-axis span:first-child would reorder it against .hm-tick-extra (equal specificity, shared property) */
 .hm-root .hm-task-line,
 .hm-root .hm-gantt-row > span {
   display: flex;
   align-items: center;
   gap: 6px;
 }
+/* biome-ignore-end lint/style/noDescendingSpecificity: end of range */
 .hm-root .hm-task-line .hm-task-label,
 .hm-root .hm-gantt-title {
   flex: 1;
   min-width: 0;
 }
+/* biome-ignore lint/style/noDescendingSpecificity: moving above .hm-x-axis span:first-child would reorder it against .hm-gantt-controls + p (equal specificity, shared property) */
 .hm-root .hm-gantt-row > span {
   overflow: visible;
 }
@@ -2461,6 +2481,7 @@
   justify-content: flex-end;
   gap: 8px;
 }
+/* biome-ignore lint/style/noDescendingSpecificity: moving above .hm-lead-actions > button:hover would reorder it against .hm-dialog select (equal specificity, shared property) */
 .hm-root .hm-dialog-actions button {
   min-height: 36px;
   padding: 5px 16px;
@@ -2513,6 +2534,7 @@
   }
 }
 /* Titles on two lines, one session button at the end of each row. */
+/* biome-ignore lint/style/noDescendingSpecificity: moving above .hm-task-line .hm-task-label would reorder it against .hm-gantt-title (equal specificity, shared property) */
 .hm-root .hm-task-label {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -2613,14 +2635,18 @@
 .hm-root [data-state="ok"] > .hm-q-summary .hm-q-head .hm-q-state {
   color: var(--hm-green);
 }
+/* biome-ignore-start lint/style/noDescendingSpecificity: listed with a selector as specific as [data-state="ok"] > .hm-q-summary .hm-q-head .hm-q-state; moving above that rule would swap their order */
 .hm-root [data-state="at_risk"] > .hm-q-summary .hm-q-head .hm-q-state,
 .hm-root [data-state="at_risk"] > .hm-q-window-head .hm-q-state {
   color: var(--hm-yellow);
 }
+/* biome-ignore-end lint/style/noDescendingSpecificity: end of range */
+/* biome-ignore-start lint/style/noDescendingSpecificity: listed with a selector as specific as [data-state="ok"] > .hm-q-summary .hm-q-head .hm-q-state; moving above that rule would swap their order */
 .hm-root [data-state="exhausted"] > .hm-q-summary .hm-q-head .hm-q-state,
 .hm-root [data-state="exhausted"] > .hm-q-window-head .hm-q-state {
   color: var(--hm-red);
 }
+/* biome-ignore-end lint/style/noDescendingSpecificity: end of range */
 .hm-root .hm-q-toggle {
   margin-left: auto;
   font-size: 13px;
@@ -2720,6 +2746,7 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+/* biome-ignore lint/style/noDescendingSpecificity: moving above .hm-lead-content small:not(:first-child) would reorder it against .hm-lead-gain > strong (equal specificity, shared property) */
 .hm-root .hm-q-estimates small {
   display: block;
   font-size: 12px;
@@ -2737,6 +2764,7 @@
   align-items: center;
   gap: 8px;
 }
+/* biome-ignore-start lint/style/noDescendingSpecificity: moving above .hm-rack-search input:focus-visible would reorder it against .hm-rack-search kbd (equal specificity, shared property) */
 .hm-root .hm-q-reserve-form input,
 .hm-root .hm-q-reserve-form button {
   min-height: 44px;
@@ -2747,6 +2775,8 @@
   color: var(--hm-text);
   font: inherit;
 }
+/* biome-ignore-end lint/style/noDescendingSpecificity: end of range */
+/* biome-ignore lint/style/noDescendingSpecificity: moving above .hm-rack-search input:focus-visible would reorder it against .hm-level-counts svg (equal specificity, shared property) */
 .hm-root .hm-q-reserve-form input {
   width: 100px;
 }
@@ -2781,10 +2811,7 @@
   text-align: left;
   cursor: pointer;
 }
-.hm-root .hm-q-source > span {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
+/* biome-ignore lint/style/noDescendingSpecificity: moving above .hm-lead-content small:not(:first-child) would reorder it against .hm-lead-gain > strong (equal specificity, shared property) */
 .hm-root .hm-q-source > small {
   display: block;
   font-weight: 400;
@@ -2942,6 +2969,7 @@
   }
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: moving above .hm-lead-actions > button:hover would reorder it against .hm-dialog select (equal specificity, shared property) */
 .hm-root .hm-task-filters button {
   min-height: 32px;
   cursor: pointer;

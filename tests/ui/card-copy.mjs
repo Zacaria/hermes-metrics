@@ -1,4 +1,4 @@
-import { makePage, open, run, assert, units } from './render.mjs';
+import { makePage, open, run, assert } from './render.mjs';
 
 const id = 't_1234567890abcdef';
 const server = {

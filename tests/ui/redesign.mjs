@@ -1,4 +1,4 @@
-import { fixture, makePage, open, run, assert, params, units } from './render.mjs';
+import { fixture, makePage, open, run, assert, params } from './render.mjs';
 
 await run([
   [

@@ -23,7 +23,10 @@ function register(address) {
       SIDEBAR_NAV_AREA: 'nav',
     },
     document: { createElement: () => ({ dataset: {} }), head: { appendChild() {} } },
-    history: { state, replaceState: (value, unused, path) => calls.push(['replace', value, path]) },
+    history: {
+      state,
+      replaceState: (value, _unused, path) => calls.push(['replace', value, path]),
+    },
     setTimeout: (fn) => timers.push(fn),
   };
   runInNewContext(source, context);

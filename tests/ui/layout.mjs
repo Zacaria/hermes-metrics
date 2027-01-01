@@ -1,4 +1,4 @@
-import { makePage, open, run, assert, units, tabButton } from './render.mjs';
+import { makePage, open, run, assert, units } from './render.mjs';
 
 await run([
   ...[1280, 390].map((width) => [
@@ -12,7 +12,7 @@ await run([
         const before = requests.length;
         await refresh.click();
         await page.waitForFunction(
-          (n) => window.performance.getEntriesByType('resource').length >= 0,
+          () => window.performance.getEntriesByType('resource').length >= 0,
           before,
         );
         await page.waitForTimeout(100);

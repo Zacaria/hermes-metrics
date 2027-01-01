@@ -1,4 +1,6 @@
+// biome-ignore lint/complexity/useArrowFunction: Preserve the function's strict-mode scope when loaded as a script.
 (function () {
+  // biome-ignore lint/suspicious/noRedundantUseStrict: This file can execute as a classic script, not only a module.
   'use strict';
   const SDK = window.__HERMES_PLUGIN_SDK__;
   if (!SDK) return;
@@ -17,7 +19,7 @@
       },
       ae = (t, e, o, r) => {
         if ((e && typeof e == 'object') || typeof e == 'function')
-          for (let i of re(e))
+          for (const i of re(e))
             !ie.call(t, i) &&
               i !== o &&
               M(t, i, { get: () => e[i], enumerable: !(r = oe(e, i)) || r.enumerable });
@@ -29,7 +31,10 @@
     var h = () => {};
     function B(t) {
       let e;
-      return () => (e === void 0 && (e = t()), e);
+      return () => {
+        e === void 0 && (e = t());
+        return e;
+      };
     }
     var D = (t) => t;
     var d = (t) => t * 1e3,
@@ -43,7 +48,7 @@
     };
     var me = (t) => t !== null;
     function j(t, { repeat: e, repeatType: o = 'loop' }, r, i = 1) {
-      let m = t.filter(me),
+      const m = t.filter(me),
         c = i < 0 || (e && o !== 'loop' && e % 2 === 1) ? 0 : m.length - 1;
       return !c || r === void 0 ? m[c] : r;
     }
@@ -75,7 +80,7 @@
     }
     var H = {};
     function A(t, e) {
-      let o = B(t);
+      const o = B(t);
       return () => H[e] ?? o();
     }
     var $ = A(() => window.ScrollTimeline !== void 0, 'scrollTimeline');
@@ -125,11 +130,11 @@
       } = {},
       n = void 0,
     ) {
-      let a = { [e]: o };
+      const a = { [e]: o };
       s && (a.offset = s);
-      let l = F(c, i);
+      const l = F(c, i);
       Array.isArray(l) && (a.easing = l);
-      let p = {
+      const p = {
         delay: r,
         duration: i,
         easing: Array.isArray(l) ? 'linear' : l,
@@ -137,27 +142,26 @@
         iterations: m + 1,
         direction: u === 'reverse' ? 'alternate' : 'normal',
       };
-      return (n && (p.pseudoElement = n), t.animate(a, p));
+      n && (p.pseudoElement = n);
+      return t.animate(a, p);
     }
     function U(t) {
       return typeof t == 'function' && 'applyToOptions' in t;
     }
     function Z({ type: t, ...e }) {
-      return U(t) && E()
-        ? t.applyToOptions(e)
-        : (e.duration ?? (e.duration = 300), e.ease ?? (e.ease = 'easeOut'), e);
+      if (U(t) && E()) return t.applyToOptions(e);
+      e.duration ?? (e.duration = 300);
+      e.ease ?? (e.ease = 'easeOut');
+      return e;
     }
     var y = class extends V {
       constructor(e) {
-        if (
-          (super(),
-          (this.finishedTime = null),
-          (this.isStopped = !1),
-          (this.manualStartTime = null),
-          !e)
-        )
-          return;
-        let {
+        super();
+        this.finishedTime = null;
+        this.isStopped = !1;
+        this.manualStartTime = null;
+        if (!e) return;
+        const {
           element: o,
           name: r,
           keyframes: i,
@@ -166,32 +170,34 @@
           finalKeyframe: c,
           onComplete: s,
         } = e;
-        (this.isPseudoElement = !!m),
-          (this.allowFlatten = u),
-          (this.options = e),
-          h(
-            typeof e.type != 'string',
-            `Mini animate() doesn't support "type" as a string.`,
-            'mini-spring',
-          );
-        let n = Z(e);
-        (this.animation = _(o, r, i, n, m)),
-          n.autoplay === !1 && this.animation.pause(),
-          (this.animation.onfinish = () => {
-            if (((this.finishedTime = this.time), !m)) {
-              let a = j(i, this.options, c, this.speed);
-              this.updateMotionValue && this.updateMotionValue(a),
-                q(o, r, a),
-                this.animation.cancel();
-            }
-            s?.(), this.notifyFinished();
-          });
+        this.isPseudoElement = !!m;
+        this.allowFlatten = u;
+        this.options = e;
+        h(
+          typeof e.type != 'string',
+          `Mini animate() doesn't support "type" as a string.`,
+          'mini-spring',
+        );
+        const n = Z(e);
+        this.animation = _(o, r, i, n, m);
+        n.autoplay === !1 && this.animation.pause();
+        this.animation.onfinish = () => {
+          this.finishedTime = this.time;
+          if (!m) {
+            const a = j(i, this.options, c, this.speed);
+            if (this.updateMotionValue) this.updateMotionValue(a);
+            q(o, r, a);
+            this.animation.cancel();
+          }
+          s?.();
+          this.notifyFinished();
+        };
       }
       play() {
-        this.isStopped ||
-          ((this.manualStartTime = null),
-          this.animation.play(),
-          this.state === 'finished' && this.updateFinished());
+        if (this.isStopped) return;
+        this.manualStartTime = null;
+        this.animation.play();
+        this.state === 'finished' && this.updateFinished();
       }
       pause() {
         this.animation.pause();
@@ -207,39 +213,39 @@
       stop() {
         if (this.isStopped) return;
         this.isStopped = !0;
-        let { state: e } = this;
-        e === 'idle' ||
-          e === 'finished' ||
-          (this.updateMotionValue ? this.updateMotionValue() : this.commitStyles(),
-          this.isPseudoElement || this.cancel());
+        const { state: e } = this;
+        if (e === 'idle' || e === 'finished') return;
+        this.updateMotionValue ? this.updateMotionValue() : this.commitStyles();
+        this.isPseudoElement || this.cancel();
       }
       commitStyles() {
-        let e = this.options?.element;
+        const e = this.options?.element;
         !this.isPseudoElement && e?.isConnected && this.animation.commitStyles?.();
       }
       get duration() {
-        let e = this.animation.effect?.getComputedTiming?.().duration || 0;
+        const e = this.animation.effect?.getComputedTiming?.().duration || 0;
         return g(Number(e));
       }
       get iterationDuration() {
-        let { delay: e = 0 } = this.options || {};
+        const { delay: e = 0 } = this.options || {};
         return this.duration + g(e);
       }
       get time() {
         return g(Number(this.animation.currentTime) || 0);
       }
       set time(e) {
-        let o = this.finishedTime !== null;
-        (this.manualStartTime = null),
-          (this.finishedTime = null),
-          (this.animation.currentTime = d(e)),
-          o && this.animation.pause();
+        const o = this.finishedTime !== null;
+        this.manualStartTime = null;
+        this.finishedTime = null;
+        this.animation.currentTime = d(e);
+        o && this.animation.pause();
       }
       get speed() {
         return this.animation.playbackRate;
       }
       set speed(e) {
-        e < 0 && (this.finishedTime = null), (this.animation.playbackRate = e);
+        e < 0 && (this.finishedTime = null);
+        this.animation.playbackRate = e;
       }
       get state() {
         return this.finishedTime !== null ? 'finished' : this.animation.playState;
@@ -251,21 +257,21 @@
         this.manualStartTime = this.animation.startTime = e;
       }
       attachTimeline({ timeline: e, rangeStart: o, rangeEnd: r, observe: i }) {
-        return (
-          this.allowFlatten && this.animation.effect?.updateTiming({ easing: 'linear' }),
-          (this.animation.onfinish = null),
-          e && $()
-            ? ((this.animation.timeline = e),
-              o && (this.animation.rangeStart = o),
-              r && (this.animation.rangeEnd = r),
-              D)
-            : i(this)
-        );
+        this.allowFlatten && this.animation.effect?.updateTiming({ easing: 'linear' });
+        this.animation.onfinish = null;
+        if (e && $()) {
+          this.animation.timeline = e;
+          o && (this.animation.rangeStart = o);
+          r && (this.animation.rangeEnd = r);
+          return D;
+        }
+        return i(this);
       }
     };
     var b = class {
       constructor(e) {
-        (this.stop = () => this.runAll('stop')), (this.animations = e.filter(Boolean));
+        this.stop = () => this.runAll('stop');
+        this.animations = e.filter(Boolean);
       }
       get finished() {
         return Promise.all(this.animations.map((e) => e.finished));
@@ -277,10 +283,11 @@
         for (let r = 0; r < this.animations.length; r++) this.animations[r][e] = o;
       }
       attachTimeline(e) {
-        let o = this.animations.map((r) => r.attachTimeline(e));
+        const o = this.animations.map((r) => r.attachTimeline(e));
         return () => {
           o.forEach((r, i) => {
-            r && r(), this.animations[i].stop();
+            if (r) r();
+            this.animations[i].stop();
           });
         };
       }
@@ -327,13 +334,13 @@
     function J(t, e) {
       let o = 0;
       for (let r = 0; r < t.length; r++) {
-        let i = t[r][e];
+        const i = t[r][e];
         i !== null && i > o && (o = i);
       }
       return o;
     }
     var T = class extends b {
-      then(e, o) {
+      then(e) {
         return this.finished.finally(e).then(() => {});
       }
     };
@@ -341,17 +348,21 @@
       I = (t, e = '') => `${t}:${e}`;
     function R(t) {
       let e = X.get(t);
-      return (e || ((e = new Map()), X.set(t, e)), e);
+      if (!e) {
+        e = new Map();
+        X.set(t, e);
+      }
+      return e;
     }
     function Y(t, e) {
       if (t?.inherit && e) {
-        let { inherit: o, ...r } = t;
+        const { inherit: o, ...r } = t;
         return { ...e, ...r };
       }
       return t;
     }
     function k(t, e) {
-      let o = t?.[e] ?? t?.default ?? t;
+      const o = t?.[e] ?? t?.default ?? t;
       return o !== t ? Y(o, t) : o;
     }
     var Q = [
@@ -419,56 +430,59 @@
       if (typeof t == 'string') {
         let r = document;
         e && (r = e.current);
-        let i = o?.[t] ?? r.querySelectorAll(t);
+        const i = o?.[t] ?? r.querySelectorAll(t);
         return i ? Array.from(i) : [];
       }
       return Array.from(t).filter((r) => r != null);
     }
     function v(t, e) {
-      let o = window.getComputedStyle(t);
+      const o = window.getComputedStyle(t);
       return S(e) ? o.getPropertyValue(e) : o[e];
     }
     function te(t, e, o, r) {
       if (t == null) return [];
-      let i = N(t, r),
+      const i = N(t, r),
         m = i.length;
       h(!!m, 'No valid elements provided.', 'no-valid-elements');
-      let u = [];
+      const u = [];
       for (let s = 0; s < m; s++) {
-        let n = i[s],
+        const n = i[s],
           a = { ...o };
         typeof a.delay == 'function' && (a.delay = a.delay(s, m));
-        for (let l in e) {
+        for (const l in e) {
           let p = e[l];
           Array.isArray(p) || (p = [p]);
-          let f = { ...k(a, l) };
-          f.duration && (f.duration = d(f.duration)), f.delay && (f.delay = d(f.delay));
-          let W = R(n),
+          const f = { ...k(a, l) };
+          f.duration && (f.duration = d(f.duration));
+          f.delay && (f.delay = d(f.delay));
+          const W = R(n),
             G = I(l, f.pseudoElement || ''),
             K = W.get(G);
-          K && K.stop(),
-            u.push({
-              map: W,
-              key: G,
-              unresolvedKeyframes: p,
-              options: { ...f, element: n, name: l, allowFlatten: !a.type && !a.ease },
-            });
+          if (K) K.stop();
+          u.push({
+            map: W,
+            key: G,
+            unresolvedKeyframes: p,
+            options: { ...f, element: n, name: l, allowFlatten: !a.type && !a.ease },
+          });
         }
       }
       for (let s = 0; s < u.length; s++) {
-        let { unresolvedKeyframes: n, options: a } = u[s],
+        const { unresolvedKeyframes: n, options: a } = u[s],
           { element: l, name: p, pseudoElement: f } = a;
-        !f && n[0] === null && (n[0] = v(l, p)),
-          w(n),
-          O(n, p),
-          !f && n.length < 2 && n.unshift(v(l, p)),
-          (a.keyframes = n);
+        !f && n[0] === null && (n[0] = v(l, p));
+        w(n);
+        O(n, p);
+        !f && n.length < 2 && n.unshift(v(l, p));
+        a.keyframes = n;
       }
-      let c = [];
+      const c = [];
       for (let s = 0; s < u.length; s++) {
-        let { map: n, key: a, options: l } = u[s],
+        const { map: n, key: a, options: l } = u[s],
           p = new y(l);
-        n.set(a, p), p.finished.finally(() => n.delete(a)), c.push(p);
+        n.set(a, p);
+        p.finished.finally(() => n.delete(a));
+        c.push(p);
       }
       return c;
     }
@@ -1266,6 +1280,7 @@
       'm' + i,
     ]),
   );
+  // biome-ignore lint/correctness/noUnusedVariables: used by the footer build_desktop.py appends to desktop/plugin.js
   const bundles = Object.fromEntries(
     Object.entries(locales).map(([lang, messages]) => [
       lang,
@@ -3404,7 +3419,7 @@
           ?.focus();
       }
     };
-    const week = (w, i) =>
+    const week = (w) =>
       h(
         'div',
         { className: 'hm-cal-week', key: w[0].key },
@@ -4808,6 +4823,7 @@
       const value = { ...address, ...next };
       if (value.days !== address.days) {
         value.range = null;
+        // biome-ignore lint/suspicious/noPrototypeBuiltins: Preserve support for hosts without Object.hasOwn.
         if (!Object.prototype.hasOwnProperty.call(next, 'day')) value.day = null;
         back = [];
         forward = [];
