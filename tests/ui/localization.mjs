@@ -50,11 +50,13 @@ await run([
         const englishDate = await renewal.innerText();
         await page.evaluate(() => window.hmSetLanguage('fr'));
         await page.waitForFunction(
+          // biome-ignore lint/performance/useDomNodeTextContent: compared with a Playwright innerText() reading
           (expected) => document.querySelector('.hm-q-window-head')?.innerText !== expected,
           englishDate,
         );
         await page.evaluate(() => window.hmSetLanguage('en'));
         await page.waitForFunction(
+          // biome-ignore lint/performance/useDomNodeTextContent: compared with a Playwright innerText() reading
           (expected) => document.querySelector('.hm-q-window-head')?.innerText === expected,
           englishDate,
         );

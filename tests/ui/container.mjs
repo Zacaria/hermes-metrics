@@ -231,7 +231,7 @@ await run([
       for (const profiles of [['alpha', 'beta'], null]) {
         const { page } = await makePage({
           server: {
-            edit: (name, data) => {
+            edit: (_name, data) => {
               if (profiles) data.profiles = profiles;
               else delete data.profiles;
             },

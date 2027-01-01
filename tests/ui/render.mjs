@@ -165,7 +165,7 @@ export async function makePage({
       (name === 'context' ? server.context : server.edit && ((d) => server.edit(name, d)))?.(data);
       return route.fulfill({ json: data });
     }
-    let file = files[path];
+    const file = files[path];
     if (!file) return route.fulfill({ status: 404 });
     let body = readFileSync(file.startsWith('/') ? file : new URL(file, root));
     if (path === '/' && hostHeight)

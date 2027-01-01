@@ -21,10 +21,16 @@ fix!: change the quota signal format
 
 ## Local checks
 
+CI runs these on every pull request and on `main`; warnings fail:
+
 ```sh
 uvx ruff@0.17.8 check .
-npx --yes @biomejs/biome@2.6.12 lint .
+uvx ruff@0.17.8 format --check .
+npx --yes @biomejs/biome@2.6.12 ci --error-on-warnings .
+uvx --from actionlint-py==1.7.12.25 actionlint
 ```
+
+To format: `uvx ruff@0.17.8 format .` and `npx --yes @biomejs/biome@2.6.12 format --write .`. After changing `dashboard/dist/index.js` or `style.css`, run `python3 scripts/build_desktop.py`.
 
 Optionally run `lefthook install` once to check commits and pushes locally.
 
