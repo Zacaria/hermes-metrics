@@ -6,14 +6,17 @@ author: Zacaria Chtatar
 description: "Where your tokens go and what they cost: per model, project, day and task."
 provides_hooks: [post_api_request]
 config_schema:
-  quota_file: {type: string, default: "", label: "Subscription readings file (JSON), for the Quotas tab"}
-  profiles: {type: list, default: [], label: "Also count these profiles (default is ~/.hermes)"}
-  context_alert: {type: boolean, default: false, label: "Create a card when the starting context grows"}
-  context_alert_percent: {type: integer, default: 10, label: "Context growth alert percent"}
-  context_alert_min_sessions: {type: integer, default: 5, label: "Minimum sessions per context comparison window"}
-  tools_medium: {type: integer, default: 15, label: "Tool calls: medium from"}
-  tools_high: {type: integer, default: 60, label: "Tool calls: hard from"}
-  minutes_medium: {type: integer, default: 5, label: "Active minutes: medium from"}
-  minutes_high: {type: integer, default: 20, label: "Active minutes: hard from"}
-  calls_medium: {type: integer, default: 20, label: "Model calls: medium from"}
-  calls_high: {type: integer, default: 80, label: "Model calls: hard from"}
+  quota_file:
+    { type: string, default: "", label: "Subscription readings file (JSON), for the Quotas tab" }
+  profiles: { type: list, default: [], label: "Also count these profiles (default is ~/.hermes)" }
+  context_alert:
+    { type: boolean, default: false, label: "Create a card when the starting context grows" }
+  context_alert_percent: { type: integer, default: 10, label: "Context growth alert percent" }
+  context_alert_min_sessions:
+    { type: integer, default: 5, label: "Minimum sessions per context comparison window" }
+  tools_medium: { type: integer, default: 15, label: "Tool calls: medium from" }
+  tools_high: { type: integer, default: 60, label: "Tool calls: hard from" }
+  minutes_medium: { type: integer, default: 5, label: "Active minutes: medium from" }
+  minutes_high: { type: integer, default: 20, label: "Active minutes: hard from" }
+  calls_medium: { type: integer, default: 20, label: "Model calls: medium from" }
+  calls_high: { type: integer, default: 80, label: "Model calls: hard from" }

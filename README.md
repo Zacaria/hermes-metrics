@@ -96,7 +96,7 @@ plugins:
   entries:
     hermes-metrics:
       settings:
-        profiles: [default, builder]   # default is the profile in ~/.hermes; empty by default
+        profiles: [default, builder] # default is the profile in ~/.hermes; empty by default
 ```
 
 The list is empty by default. A profile that is not named is not read. Changing the list recalculates the page; nothing is deleted.

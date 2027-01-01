@@ -1,1 +1,29 @@
-{"contract":"1","generated_at":1797602400,"warming":true,"failure":null,"errors":[],"timezone":"Europe/Paris","period":{"days":7,"start":1796997600,"end":1797602400},"facts":{"columns":["day","hour","model","project","input","output","cache_read","cache_write","cost","cost_cache_write","sessions"],"models":[],"projects":[],"rows":[]},"sessions":[],"leads":[]}
+{
+  "contract": "1",
+  "generated_at": 1797602400,
+  "warming": true,
+  "failure": null,
+  "errors": [],
+  "timezone": "Europe/Paris",
+  "period": { "days": 7, "start": 1796997600, "end": 1797602400 },
+  "facts": {
+    "columns": [
+      "day",
+      "hour",
+      "model",
+      "project",
+      "input",
+      "output",
+      "cache_read",
+      "cache_write",
+      "cost",
+      "cost_cache_write",
+      "sessions"
+    ],
+    "models": [],
+    "projects": [],
+    "rows": []
+  },
+  "sessions": [],
+  "leads": []
+}

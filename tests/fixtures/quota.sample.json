@@ -1,179 +1,167 @@
 {
- "contract": "1",
- "generated_at": 1798440547,
- "collected_at": 1798440487,
- "valid_until": 1798441387,
- "configured": true,
- "fresh": true,
- "errors": [],
- "subscriptions": [
-  {
-   "id": "claude",
-   "name": "Claude",
-   "hermes_providers": [
-    "claude-subscription-directsdk-experimental",
-    "anthropic"
-   ],
-   "status": "ok",
-   "state": "ok",
-   "mobilisable": true,
-   "limiting_window": null,
-   "reserve_percent": 10,
-   "windows": [
+  "contract": "1",
+  "generated_at": 1798440547,
+  "collected_at": 1798440487,
+  "valid_until": 1798441387,
+  "configured": true,
+  "fresh": true,
+  "errors": [],
+  "subscriptions": [
     {
-     "label": "Week",
-     "scope": null,
-     "resets_at": 1798869600,
-     "length_s": 604800,
-     "used_percent": 33,
-     "estimates": {
-      "linear": 61,
-      "recent": 72,
-      "habit": 66,
-      "committed": 39
-     },
-     "forecast_percent": 72,
-     "basis": "recent",
-     "margin_percent": 18,
-     "state": "ok",
-     "uncertainty": []
+      "id": "claude",
+      "name": "Claude",
+      "hermes_providers": ["claude-subscription-directsdk-experimental", "anthropic"],
+      "status": "ok",
+      "state": "ok",
+      "mobilisable": true,
+      "limiting_window": null,
+      "reserve_percent": 10,
+      "windows": [
+        {
+          "label": "Week",
+          "scope": null,
+          "resets_at": 1798869600,
+          "length_s": 604800,
+          "used_percent": 33,
+          "estimates": {
+            "linear": 61,
+            "recent": 72,
+            "habit": 66,
+            "committed": 39
+          },
+          "forecast_percent": 72,
+          "basis": "recent",
+          "margin_percent": 18,
+          "state": "ok",
+          "uncertainty": []
+        },
+        {
+          "label": "Week Fable",
+          "scope": "fable",
+          "resets_at": 1798869600,
+          "length_s": 604800,
+          "used_percent": 3,
+          "estimates": {
+            "linear": 6,
+            "recent": 4,
+            "habit": 5,
+            "committed": null
+          },
+          "forecast_percent": 6,
+          "basis": "linear",
+          "margin_percent": 84,
+          "state": "ok",
+          "uncertainty": []
+        }
+      ]
     },
     {
-     "label": "Week Fable",
-     "scope": "fable",
-     "resets_at": 1798869600,
-     "length_s": 604800,
-     "used_percent": 3,
-     "estimates": {
-      "linear": 6,
-      "recent": 4,
-      "habit": 5,
-      "committed": null
-     },
-     "forecast_percent": 6,
-     "basis": "linear",
-     "margin_percent": 84,
-     "state": "ok",
-     "uncertainty": []
-    }
-   ]
-  },
-  {
-   "id": "codex",
-   "name": "Codex",
-   "hermes_providers": [
-    "openai-codex"
-   ],
-   "status": "ok",
-   "state": "exhausted",
-   "mobilisable": false,
-   "limiting_window": "5 h",
-   "reserve_percent": 10,
-   "windows": [
-    {
-     "label": "5 h",
-     "scope": null,
-     "resets_at": 1798452513,
-     "length_s": 18000,
-     "used_percent": 100,
-     "estimates": {
-      "linear": null,
-      "recent": null,
-      "habit": null,
-      "committed": null
-     },
-     "forecast_percent": null,
-     "basis": null,
-     "margin_percent": null,
-     "state": "exhausted",
-     "uncertainty": []
+      "id": "codex",
+      "name": "Codex",
+      "hermes_providers": ["openai-codex"],
+      "status": "ok",
+      "state": "exhausted",
+      "mobilisable": false,
+      "limiting_window": "5 h",
+      "reserve_percent": 10,
+      "windows": [
+        {
+          "label": "5 h",
+          "scope": null,
+          "resets_at": 1798452513,
+          "length_s": 18000,
+          "used_percent": 100,
+          "estimates": {
+            "linear": null,
+            "recent": null,
+            "habit": null,
+            "committed": null
+          },
+          "forecast_percent": null,
+          "basis": null,
+          "margin_percent": null,
+          "state": "exhausted",
+          "uncertainty": []
+        },
+        {
+          "label": "Week",
+          "scope": null,
+          "resets_at": 1799021310,
+          "length_s": 604800,
+          "used_percent": 31,
+          "estimates": {
+            "linear": 88,
+            "recent": null,
+            "habit": null,
+            "committed": 40
+          },
+          "forecast_percent": 88,
+          "basis": "linear",
+          "margin_percent": 2,
+          "state": "ok",
+          "uncertainty": ["no_recent_readings", "no_habit_history"]
+        }
+      ]
     },
     {
-     "label": "Week",
-     "scope": null,
-     "resets_at": 1799021310,
-     "length_s": 604800,
-     "used_percent": 31,
-     "estimates": {
-      "linear": 88,
-      "recent": null,
-      "habit": null,
-      "committed": 40
-     },
-     "forecast_percent": 88,
-     "basis": "linear",
-     "margin_percent": 2,
-     "state": "ok",
-     "uncertainty": [
-      "no_recent_readings",
-      "no_habit_history"
-     ]
-    }
-   ]
-  },
-  {
-   "id": "gemini",
-   "name": "Gemini",
-   "hermes_providers": [
-    "google-ai-ultra"
-   ],
-   "status": "ok",
-   "state": "at_risk",
-   "mobilisable": false,
-   "limiting_window": "Month",
-   "reserve_percent": 10,
-   "windows": [
+      "id": "gemini",
+      "name": "Gemini",
+      "hermes_providers": ["google-ai-ultra"],
+      "status": "ok",
+      "state": "at_risk",
+      "mobilisable": false,
+      "limiting_window": "Month",
+      "reserve_percent": 10,
+      "windows": [
+        {
+          "label": "Month",
+          "scope": null,
+          "resets_at": 1798790400,
+          "length_s": 2678400,
+          "used_percent": 80,
+          "estimates": {
+            "linear": 91,
+            "recent": 104,
+            "habit": 97,
+            "committed": 82
+          },
+          "forecast_percent": 104,
+          "basis": "recent",
+          "margin_percent": -14,
+          "state": "at_risk",
+          "uncertainty": []
+        }
+      ]
+    },
     {
-     "label": "Month",
-     "scope": null,
-     "resets_at": 1798790400,
-     "length_s": 2678400,
-     "used_percent": 80,
-     "estimates": {
-      "linear": 91,
-      "recent": 104,
-      "habit": 97,
-      "committed": 82
-     },
-     "forecast_percent": 104,
-     "basis": "recent",
-     "margin_percent": -14,
-     "state": "at_risk",
-     "uncertainty": []
+      "id": "grok",
+      "name": "Grok",
+      "hermes_providers": [],
+      "status": "ok",
+      "state": "view_only",
+      "mobilisable": false,
+      "limiting_window": null,
+      "reserve_percent": 10,
+      "windows": [
+        {
+          "label": "Week",
+          "scope": null,
+          "resets_at": 1798849027,
+          "length_s": 604800,
+          "used_percent": 14,
+          "estimates": {
+            "linear": 26,
+            "recent": null,
+            "habit": null,
+            "committed": null
+          },
+          "forecast_percent": 26,
+          "basis": "linear",
+          "margin_percent": 64,
+          "state": "view_only",
+          "uncertainty": ["no_call_history"]
+        }
+      ]
     }
-   ]
-  },
-  {
-   "id": "grok",
-   "name": "Grok",
-   "hermes_providers": [],
-   "status": "ok",
-   "state": "view_only",
-   "mobilisable": false,
-   "limiting_window": null,
-   "reserve_percent": 10,
-   "windows": [
-    {
-     "label": "Week",
-     "scope": null,
-     "resets_at": 1798849027,
-     "length_s": 604800,
-     "used_percent": 14,
-     "estimates": {
-      "linear": 26,
-      "recent": null,
-      "habit": null,
-      "committed": null
-     },
-     "forecast_percent": 26,
-     "basis": "linear",
-     "margin_percent": 64,
-     "state": "view_only",
-     "uncertainty": [
-      "no_call_history"
-     ]
-    }
-   ]
-  }
- ]
+  ]
 }
