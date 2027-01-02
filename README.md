@@ -134,6 +134,15 @@ gh release create <tag> --generate-notes
 See [CONTRIBUTING.md](CONTRIBUTING.md) for commit and pull request title conventions.
 
 <!-- contributors:start -->
+
+<a href="https://github.com/Zacaria"><img src="https://avatars.githubusercontent.com/u/5860751?v=4&s=96" width="48" height="48" alt="Zacaria"></a>
+<a href="https://github.com/GodBoii"><img src="https://avatars.githubusercontent.com/u/104522085?v=4&s=96" width="48" height="48" alt="GodBoii"></a>
+<a href="https://github.com/EricJunior1"><img src="https://avatars.githubusercontent.com/u/166300286?v=4&s=96" width="48" height="48" alt="EricJunior1"></a>
+<a href="https://github.com/itshussainsprojects"><img src="https://avatars.githubusercontent.com/u/129107501?v=4&s=96" width="48" height="48" alt="itshussainsprojects"></a>
+<a href="https://github.com/judelahage"><img src="https://avatars.githubusercontent.com/u/106047025?v=4&s=96" width="48" height="48" alt="judelahage"></a>
+<a href="https://github.com/primeyeat"><img src="https://avatars.githubusercontent.com/u/75688100?v=4&s=96" width="48" height="48" alt="primeyeat"></a>
+<a href="https://github.com/LUXHIB"><img src="https://avatars.githubusercontent.com/u/118387026?v=4&s=96" width="48" height="48" alt="LUXHIB"></a>
+
 <!-- contributors:end -->
 
 ## License
