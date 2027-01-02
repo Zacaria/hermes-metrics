@@ -120,6 +120,85 @@ await run([
     },
   ],
   [
+    'a model row with no model or level opens only its unmeasured tasks',
+    async () => {
+      const { page } = await makePage({
+        server: {
+          edit: (name, data) => {
+            if (name !== 'summary') return;
+            for (const key of ['model', 'level'])
+              data.tasks[0][data.task_columns.indexOf(key)] = null;
+          },
+        },
+      });
+      try {
+        await open(page, '/?tab=models&days=7');
+        const row = page
+          .getByRole('row')
+          .filter({ has: page.getByRole('button', { name: 'not measured' }) });
+        assert.equal(await row.locator('td').nth(2).innerText(), '1');
+        await row.getByRole('button').click();
+        await answers(page, 1);
+        for (const key of ['Model', 'Level'])
+          assert.equal(
+            await filter(page, key).locator('option:checked').innerText(),
+            'not measured',
+          );
+        await open(page, '/' + new URL(page.url()).search);
+        await answers(page, 1);
+        assert.deepEqual(
+          (await titles(page)).map((s) => s.trim()),
+          [units[0].title],
+        );
+      } finally {
+        await page.close();
+      }
+    },
+  ],
+  [
+    'missing model and level filters are independent of real model names',
+    async () => {
+      const { page } = await makePage({
+        server: {
+          edit: (name, data) => {
+            if (name !== 'summary') return;
+            data.tasks = data.tasks.slice(0, 4);
+            const model = data.task_columns.indexOf('model'),
+              level = data.task_columns.indexOf('level');
+            data.tasks[0][model] = null;
+            data.tasks[1][model] = 'null';
+            data.tasks[2][model] = data.tasks[3][model] = 'none';
+            data.tasks[2][level] = null;
+          },
+        },
+      });
+      try {
+        await open(page, '/?tab=models');
+        await page.getByRole('button', { name: 'not measured', exact: true }).click();
+        await answers(page, 1);
+        assert.equal(params(page).get('level'), units[0].level);
+        const model = filter(page, 'Model').locator('select'),
+          level = filter(page, 'Level').locator('select');
+        await model.selectOption({ label: 'All' });
+        await level.selectOption({ label: 'not measured' });
+        await answers(page, 1);
+        await model.selectOption({ label: 'none' });
+        assert.equal(params(page).get('model'), 'none');
+        await answers(page, 1);
+        await level.selectOption({ label: 'All' });
+        await answers(page, 2);
+        await model.selectOption({ label: 'not measured' });
+        await answers(page, 1);
+        assert.deepEqual(
+          (await titles(page)).map((s) => s.trim()),
+          [units[0].title],
+        );
+      } finally {
+        await page.close();
+      }
+    },
+  ],
+  [
     'type, level, search and sort filters',
     async () => {
       const { page } = await makePage();

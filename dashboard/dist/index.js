@@ -1509,6 +1509,10 @@
       String(e?.message),
     );
   const isMissing = (e) => hasStatus(e, 404);
+  // A missing measurement is distinct from both "All" (null) and any literal model name.
+  const unmeasured = Symbol('not measured');
+  const fieldMatches = (actual, wanted) =>
+    wanted === unmeasured ? !actual : !wanted || actual === wanted;
   function readAddress() {
     const query =
       desktop && location.hash.startsWith('#/usage')
@@ -1524,8 +1528,8 @@
       view: p.get('view') || null,
       days: [1, 7, 30, 90].includes(days) ? days : 7,
       project: p.get('project') || null,
-      model: p.get('model') || null,
-      level: p.get('level') || null,
+      model: p.get('model') || (p.get('modelMissing') === '1' ? unmeasured : null),
+      level: p.get('level') || (p.get('levelMissing') === '1' ? unmeasured : null),
       type: p.get('type') || null,
       sub: p.get('sub') || null,
       day:
@@ -1559,7 +1563,8 @@
       'dir',
       'q',
     ]) {
-      if (state[key]) p.set(key, state[key]);
+      if (state[key] === unmeasured) p.set(key + 'Missing', '1');
+      else if (state[key]) p.set(key, state[key]);
     }
     if (state.range) {
       p.set('from', state.range[0]);
@@ -3517,7 +3522,7 @@
     const tasks = sessions.filter(
       (t) =>
         t.subagents > 0 &&
-        (!filter.model || t.model === filter.model) &&
+        fieldMatches(t.model, filter.model) &&
         (!filter.project || t.project === filter.project) &&
         (!filter.day || (t.started_at != null && dayKey(t.started_at) === filter.day)),
     );
@@ -4890,8 +4895,8 @@
       !wanted || actual === wanted || (actual || '').toLowerCase().includes(wanted.toLowerCase());
     const filtered = scope.filter(
       (u) =>
-        modelMatches(u.model, address.model) &&
-        (!address.level || u.level === address.level) &&
+        (address.model === unmeasured ? !u.model : modelMatches(u.model, address.model)) &&
+        fieldMatches(u.level, address.level) &&
         (!address.type || u.kind === address.type) &&
         (!address.q ||
           shortTitle(u).toLocaleLowerCase('en').includes(address.q.toLocaleLowerCase('en'))),
@@ -5005,7 +5010,7 @@
       answer = tr('{0} in this selection.', plural(scope.length, 'task', 'tasks'));
       const groups = new Map();
       for (const u of scope) {
-        const key = u.model + '|' + u.level;
+        const key = JSON.stringify([u.model || null, u.level || null]);
         if (!groups.has(key)) groups.set(key, { model: u.model, level: u.level, units: [] });
         groups.get(key).units.push(u);
       }
@@ -5036,7 +5041,11 @@
                   {
                     type: 'button',
                     onClick: () =>
-                      taskFilter({ model: g.model, level: g.level, project: address.project }),
+                      taskFilter({
+                        model: g.model || unmeasured,
+                        level: g.level || unmeasured,
+                        project: address.project,
+                      }),
                   },
                   g.model || tr('not measured'),
                 ),
@@ -5447,18 +5456,28 @@
                 money(cost),
                 money(cost / filtered.filter((u) => u.cost_usd != null).length),
               ));
-      const select = (key, label, values) =>
-        h(
+      const select = (key, label, values) => {
+        // A select only accepts strings. Keep its placeholder distinct even for a model named "none".
+        let missing = 'none';
+        while (values.includes(missing)) missing += '-';
+        const selected = address[key];
+        return h(
           'label',
           { key },
           tr(label),
           h(
             'select',
             {
-              value: address[key] || '',
-              onChange: (e) => navigate({ [key]: e.target.value || null }),
+              value: selected === unmeasured ? missing : selected || '',
+              onChange: (e) => {
+                const value = e.target.value;
+                navigate({ [key]: value === missing ? unmeasured : value || null });
+              },
             },
             h('option', { value: '' }, tr('All')),
+            key !== 'type' &&
+              (selected === unmeasured || scope.some((u) => !u[key])) &&
+              h('option', { value: missing }, tr('not measured')),
             ...values
               .filter(Boolean)
               .map((v) =>
@@ -5470,6 +5489,7 @@
               ),
           ),
         );
+      };
       const filters = (list) =>
         h(
           'div',
@@ -5479,7 +5499,11 @@
           select(
             'model',
             'Model',
-            [...new Set([...scope.map((u) => u.model), address.model].filter(Boolean))].sort(),
+            [
+              ...new Set(
+                [...scope.map((u) => u.model), address.model].filter((v) => v && v !== unmeasured),
+              ),
+            ].sort(),
           ),
           h(
             'label',
