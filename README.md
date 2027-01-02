@@ -133,7 +133,8 @@ gh release create <tag> --generate-notes
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for commit and pull request title conventions.
 
-[![Contributors](https://contrib.rocks/image?repo=Zacaria/hermes-metrics)](https://github.com/Zacaria/hermes-metrics/graphs/contributors)
+<!-- contributors:start -->
+<!-- contributors:end -->
 
 ## License
 
